@@ -14,11 +14,7 @@ import (
 )
 
 func newAddCommand(state *appState) *cobra.Command {
-	var baseOverride string
-	var projectNames []string
-	var yes bool
-	var noBootstrap bool
-	var jsonOut bool
+	options := addOptions{}
 	cmd := &cobra.Command{
 		Use:   "add [workspace]",
 		Short: "Add projects to a workspace",
@@ -32,78 +28,99 @@ func newAddCommand(state *appState) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			bootstrapOnAdd, err := workspace.EffectiveBootstrapOnAdd(cfg, ws.Path)
-			if err != nil {
-				return err
-			}
-			if bootstrapOnAdd && !noBootstrap {
-				return fmt.Errorf("bootstrap on add is enabled but codegrove bootstrap is not implemented yet; use --no-bootstrap")
-			}
-
-			prompter := interactive.FZFPrompter{}
-			projects, err := selectAddProjects(cmd.Context(), cfg, prompter, ws, projectNames)
-			if err != nil {
-				return err
-			}
-			if len(projects) == 0 {
-				return fmt.Errorf("no projects selected")
-			}
-
-			git := gitclient.Client{Runner: state.runner}
-			plan, err := workspace.BuildAddPlan(cmd.Context(), cfg, git, ws, projects, baseOverride)
-			if err != nil {
-				return err
-			}
-			if !jsonOut {
-				printAddPlan(plan)
-			}
-			if !yes {
-				confirmed, err := prompter.Confirm("Confirm add selected projects?", false)
-				if err != nil {
-					return err
-				}
-				if !confirmed {
-					fmt.Println("Cancelled.")
-					return nil
-				}
-			}
-
-			result := workspace.ExecuteAddPlan(cmd.Context(), cfg, git, plan)
-			if jsonOut {
-				if err := printJSON(result); err != nil {
-					return err
-				}
-			} else {
-				printAddResult(result)
-			}
-			if result.Failed > 0 {
-				return fmt.Errorf("workspace add finished with %d failure(s)", result.Failed)
-			}
-
-			for _, project := range result.AddedProjects {
-				hookCtx := hooks.Context{
-					Workspace: hooks.WorkspaceContext{Name: plan.WorkspaceName, Path: plan.WorkspacePath, Branch: plan.WorkBranch, BaseBranch: firstAddPlanBaseBranch(plan)},
-					Project: hooks.ProjectContext{
-						Name:       project.Name,
-						Path:       project.Path,
-						Source:     project.Source,
-						BaseBranch: project.BaseBranch,
-						WorkBranch: project.WorkBranch,
-					},
-				}
-				if _, err := hooks.Run(cmd.Context(), state.runner, cfg, "project.added", hookCtx, false); err != nil {
-					return err
-				}
-			}
-			return nil
+			return runAdd(cmd.Context(), state, cfg, interactive.FZFPrompter{}, ws, options)
 		},
 	}
-	cmd.Flags().StringVar(&baseOverride, "base", "", "use the same base branch for selected projects")
-	cmd.Flags().StringArrayVar(&projectNames, "project", nil, "add project by name without selecting interactively")
-	cmd.Flags().BoolVar(&yes, "yes", false, "skip confirmation")
-	cmd.Flags().BoolVar(&noBootstrap, "no-bootstrap", false, "disable bootstrap for this invocation")
-	cmd.Flags().BoolVar(&jsonOut, "json", false, "print result as JSON")
+	cmd.Flags().StringVar(&options.baseOverride, "base", "", "use the same base branch for selected projects")
+	cmd.Flags().StringArrayVar(&options.projectNames, "project", nil, "add project by name without selecting interactively")
+	cmd.Flags().BoolVar(&options.yes, "yes", false, "skip confirmation")
+	cmd.Flags().BoolVar(&options.noBootstrap, "no-bootstrap", false, "disable bootstrap for this invocation")
+	cmd.Flags().BoolVar(&options.jsonOut, "json", false, "print result as JSON")
 	return cmd
+}
+
+type addOptions struct {
+	baseOverride string
+	projectNames []string
+	yes          bool
+	noBootstrap  bool
+	jsonOut      bool
+}
+
+func runAdd(ctx context.Context, state *appState, cfg config.Config, prompter interactive.Prompter, ws workspace.Workspace, options addOptions) error {
+	bootstrapOnAdd, err := workspace.EffectiveBootstrapOnAdd(cfg, ws.Path)
+	if err != nil {
+		return err
+	}
+	if bootstrapOnAdd && !options.noBootstrap {
+		fmt.Println("Bootstrap will run after adding selected projects.")
+	}
+
+	projects, err := selectAddProjects(ctx, cfg, prompter, ws, options.projectNames)
+	if err != nil {
+		return err
+	}
+	if len(projects) == 0 {
+		return fmt.Errorf("no projects selected")
+	}
+
+	git := gitclient.Client{Runner: state.runner}
+	plan, err := workspace.BuildAddPlan(ctx, cfg, git, ws, projects, options.baseOverride)
+	if err != nil {
+		return err
+	}
+	if !options.jsonOut {
+		printAddPlan(plan)
+	}
+	if !options.yes {
+		confirmed, err := prompter.Confirm("Confirm add selected projects?", false)
+		if err != nil {
+			return err
+		}
+		if !confirmed {
+			fmt.Println("Cancelled.")
+			return nil
+		}
+	}
+
+	result := workspace.ExecuteAddPlan(ctx, cfg, git, plan)
+	if options.jsonOut {
+		if err := printJSON(result); err != nil {
+			return err
+		}
+	} else {
+		printAddResult(result)
+	}
+	if result.Failed > 0 {
+		return fmt.Errorf("workspace add finished with %d failure(s)", result.Failed)
+	}
+
+	for _, project := range result.AddedProjects {
+		hookCtx := hooks.Context{
+			Workspace: hooks.WorkspaceContext{Name: plan.WorkspaceName, Path: plan.WorkspacePath, Branch: plan.WorkBranch, BaseBranch: firstAddPlanBaseBranch(plan)},
+			Project: hooks.ProjectContext{
+				Name:       project.Name,
+				Path:       project.Path,
+				Source:     project.Source,
+				BaseBranch: project.BaseBranch,
+				WorkBranch: project.WorkBranch,
+			},
+		}
+		if _, err := hooks.Run(ctx, state.runner, cfg, "project.added", hookCtx, false); err != nil {
+			return err
+		}
+	}
+	if bootstrapOnAdd && !options.noBootstrap && len(result.AddedProjects) > 0 {
+		projectNames := make([]string, 0, len(result.AddedProjects))
+		for _, project := range result.AddedProjects {
+			projectNames = append(projectNames, project.Name)
+		}
+		fmt.Println("\nBootstrapping added projects...")
+		if err := runBootstrap(ctx, state, cfg, ws, bootstrapOptions{only: projectNames}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func selectAddProjects(ctx context.Context, cfg config.Config, prompter interactive.Prompter, ws workspace.Workspace, names []string) ([]discovery.Project, error) {

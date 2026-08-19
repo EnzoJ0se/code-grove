@@ -41,10 +41,11 @@ type CreatePlan struct {
 }
 
 type CreateResult struct {
-	Plan    CreatePlan `json:"plan"`
-	Created int        `json:"created"`
-	Skipped int        `json:"skipped"`
-	Failed  int        `json:"failed"`
+	Plan            CreatePlan         `json:"plan"`
+	Created         int                `json:"created"`
+	Skipped         int                `json:"skipped"`
+	Failed          int                `json:"failed"`
+	CreatedProjects []metadata.Project `json:"createdProjects"`
 }
 
 func BuildCreatePlan(ctx context.Context, cfg config.Config, git gitclient.Client, workspaceName string, projects []discovery.Project, baseOverride string) (CreatePlan, error) {
@@ -111,13 +112,15 @@ func ExecuteCreatePlan(ctx context.Context, cfg config.Config, git gitclient.Cli
 			}
 		}
 		result.Created++
-		projects = append(projects, metadata.Project{
+		project := metadata.Project{
 			Name:       item.Project.Name,
 			Source:     item.Project.Path,
 			Path:       item.Destination,
 			BaseBranch: item.BaseBranch,
 			WorkBranch: item.WorkBranch,
-		})
+		}
+		projects = append(projects, project)
+		result.CreatedProjects = append(result.CreatedProjects, project)
 	}
 	baseBranch := commonBaseBranch(plan.Items)
 	_, exists, err := metadata.Read(plan.WorkspacePath)

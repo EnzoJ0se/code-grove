@@ -2,6 +2,7 @@ package git
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 
 	"github.com/enzojose/code-grove/internal/run"
@@ -61,6 +62,22 @@ func (c Client) AddWorktree(ctx context.Context, repo string, destination string
 
 func (c Client) AddWorktreeNewBranch(ctx context.Context, repo string, destination string, branch string, baseRef string) error {
 	return c.runner().Run(ctx, repo, "git", "worktree", "add", "-b", branch, destination, baseRef)
+}
+
+func (c Client) CommonDir(ctx context.Context, dir string) (string, error) {
+	out, err := c.runner().Output(ctx, dir, "git", "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+func (c Client) BaseProjectDir(ctx context.Context, dir string) (string, error) {
+	commonDir, err := c.CommonDir(ctx, dir)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Dir(commonDir), nil
 }
 
 func (c Client) runner() run.Runner {

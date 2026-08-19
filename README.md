@@ -15,14 +15,14 @@ Comandos ja disponiveis:
 - `codegrove discover`
 - `codegrove create`
 - `codegrove add`
+- `codegrove edit`
+- `codegrove bootstrap`
 - `codegrove open`
 - `codegrove hook run`
 
 Comandos planejados e ja expostos como skeleton:
 
-- `codegrove edit`
 - `codegrove remove-project`
-- `codegrove bootstrap`
 - `codegrove remove`
 - `codegrove info`
 

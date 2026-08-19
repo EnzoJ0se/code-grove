@@ -16,6 +16,8 @@ O produto principal e o binario `codegrove`. O codigo interno nao deve ser trata
 - `go run ./cmd/codegrove discover`: lista projetos Git descobertos.
 - `go run ./cmd/codegrove create --help`: valida comando de criacao.
 - `go run ./cmd/codegrove add --help`: valida comando de add.
+- `go run ./cmd/codegrove edit --help`: valida comando de edit.
+- `go run ./cmd/codegrove bootstrap --help`: valida comando de bootstrap.
 
 ## Arquitetura
 

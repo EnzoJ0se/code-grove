@@ -29,9 +29,6 @@ func newCreateCommand(state *appState) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if cfg.Bootstrap.OnCreate && !noBootstrap {
-				return fmt.Errorf("bootstrap on create is configured but codegrove bootstrap is not implemented yet; use --no-bootstrap")
-			}
 			prompter := interactive.FZFPrompter{}
 			workspaceName := ""
 			if len(args) == 1 {
@@ -90,6 +87,16 @@ func newCreateCommand(state *appState) *cobra.Command {
 			}
 			if openAfter {
 				if _, err := hooks.Run(cmd.Context(), state.runner, cfg, "workspace.opened", hookCtx, false); err != nil {
+					return err
+				}
+			}
+			if cfg.Bootstrap.OnCreate && !noBootstrap && len(result.CreatedProjects) > 0 {
+				projectNames := make([]string, 0, len(result.CreatedProjects))
+				for _, project := range result.CreatedProjects {
+					projectNames = append(projectNames, project.Name)
+				}
+				fmt.Println("\nBootstrapping created projects...")
+				if err := runBootstrap(cmd.Context(), state, cfg, workspace.Workspace{Name: plan.WorkspaceName, Path: plan.WorkspacePath}, bootstrapOptions{only: projectNames}); err != nil {
 					return err
 				}
 			}

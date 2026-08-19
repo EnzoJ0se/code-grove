@@ -1,0 +1,51 @@
+package app
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/enzojose/code-grove/internal/config"
+	"github.com/enzojose/code-grove/internal/interactive"
+	"github.com/enzojose/code-grove/internal/run"
+	"github.com/enzojose/code-grove/internal/workspace"
+)
+
+func TestRunEditBack(t *testing.T) {
+	err := runEdit(context.Background(), &appState{runner: run.ExecRunner{}}, config.Defaults(), fakePrompter{selectValue: "back"}, workspace.Workspace{Name: "task", Path: t.TempDir()}, editOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRunEditPlannedAction(t *testing.T) {
+	err := runEdit(context.Background(), &appState{runner: run.ExecRunner{}}, config.Defaults(), fakePrompter{selectValue: "remove-project"}, workspace.Workspace{Name: "task", Path: t.TempDir()}, editOptions{})
+	if err == nil || !strings.Contains(err.Error(), "remove-project") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+type fakePrompter struct {
+	selectValue string
+}
+
+func (f fakePrompter) Select(ctx context.Context, prompt string, options []interactive.Option) (interactive.Option, error) {
+	for _, option := range options {
+		if option.Value == f.selectValue {
+			return option, nil
+		}
+	}
+	return interactive.Option{}, nil
+}
+
+func (f fakePrompter) MultiSelect(ctx context.Context, prompt string, options []interactive.Option) ([]interactive.Option, error) {
+	return nil, nil
+}
+
+func (f fakePrompter) Input(prompt string) (string, error) {
+	return "", nil
+}
+
+func (f fakePrompter) Confirm(prompt string, defaultValue bool) (bool, error) {
+	return defaultValue, nil
+}

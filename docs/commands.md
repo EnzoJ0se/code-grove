@@ -66,6 +66,7 @@ Comportamento:
 - Cria worktrees com `git worktree add`.
 - Escreve metadata em `.workspace/config.json` sem sobrescrever metadata existente.
 - Executa hooks `workspace.created`.
+- Executa bootstrap dos projetos criados quando `bootstrap.onCreate=true`, exceto quando `--no-bootstrap` e informado.
 
 ## `codegrove open [workspace]`
 
@@ -106,13 +107,91 @@ Comportamento:
 - Cria worktrees com `git worktree add`.
 - Atualiza `.workspace/config.json` com os projetos adicionados.
 - Executa hooks `project.added` para projetos criados.
-- Enquanto `codegrove bootstrap` nao estiver implementado, bloqueia quando `bootstrap.onAdd=true`, a menos que `--no-bootstrap` seja informado.
+- Executa bootstrap dos projetos adicionados quando `bootstrap.onAdd=true`, exceto quando `--no-bootstrap` e informado.
+
+## `codegrove edit [workspace]`
+
+Abre um submenu interativo para editar um workspace.
+
+Exemplos:
+
+```sh
+codegrove edit
+codegrove edit task_123
+codegrove edit task_123 --no-bootstrap
+```
+
+Flags principais:
+
+- `--yes`: pula confirmacao nas acoes suportadas.
+- `--no-bootstrap`: desativa bootstrap nas acoes suportadas.
+
+Submenu atual:
+
+```text
+Add projects
+Remove projects
+Bootstrap projects
+Show info
+Back
+```
+
+Comportamento:
+
+- Resolve o workspace informado ou seleciona um workspace interativamente.
+- A opcao `Add projects` reutiliza o fluxo de `codegrove add`.
+- A opcao `Bootstrap projects` reutiliza o fluxo de `codegrove bootstrap`.
+- As opcoes `Remove projects` e `Show info` ainda retornam erro explicito de comando planejado.
+
+## `codegrove bootstrap [workspace]`
+
+Executa bootstrap dos projetos dentro de um workspace.
+
+Exemplos:
+
+```sh
+codegrove bootstrap
+codegrove bootstrap task_123
+codegrove bootstrap task_123 --only backend --only frontend
+codegrove bootstrap task_123 --dry-run
+```
+
+Flags principais:
+
+- `--only <project>`: executa bootstrap apenas no projeto informado. Pode repetir.
+- `--dry-run`: imprime acoes planejadas sem copiar arquivos ou executar comandos.
+- `--json`: imprime resultado em JSON.
+
+Comportamento:
+
+- Resolve o workspace informado ou seleciona um workspace interativamente.
+- Encontra projetos Git filhos diretos do workspace.
+- Resolve o projeto-base usando `git rev-parse --path-format=absolute --git-common-dir`.
+- Aplica `copyRules` da config global, sem sobrescrever destinos existentes.
+- Recusa copiar symlinks.
+- Executa `bootstrapCommands` quando as condicoes `when.files` e `when.missingFiles` forem atendidas.
+- Executa comandos no diretorio do projeto do workspace.
+- Continua processando projetos e comandos apos falhas, mas retorna erro ao final se houver failures.
+- Executa hooks `project.bootstrap` apos bootstrap real de cada projeto.
+
+## `codegrove hook run <event> [workspace]`
+
+Executa hooks configurados manualmente.
+
+Exemplos:
+
+```sh
+codegrove hook run workspace.opened task_123
+codegrove hook run project.bootstrap task_123 --project backend --dry-run
+```
+
+Flags principais:
+
+- `--project <name>`: fornece contexto de projeto para hooks de projeto.
+- `--dry-run`: imprime comandos renderizados sem executar.
 
 ## Comandos Planejados
 
-- `codegrove edit [workspace]`
 - `codegrove remove-project [workspace]`
-- `codegrove bootstrap [workspace]`
 - `codegrove remove [workspace]`
 - `codegrove info [workspace]`
-- `codegrove hook run <event> [workspace]`

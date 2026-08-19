@@ -38,10 +38,10 @@ func NewRootCommand() *cobra.Command {
 	cmd.AddCommand(newDiscoverCommand(state))
 	cmd.AddCommand(newCreateCommand(state))
 	cmd.AddCommand(newOpenCommand(state))
-	cmd.AddCommand(newPlannedCommand("edit", "Edit a workspace", "codegrove edit is planned but not implemented yet"))
+	cmd.AddCommand(newEditCommand(state))
 	cmd.AddCommand(newAddCommand(state))
 	cmd.AddCommand(newPlannedCommand("remove-project", "Remove projects from a workspace", "codegrove remove-project is planned but not implemented yet"))
-	cmd.AddCommand(newPlannedCommand("bootstrap", "Bootstrap workspace projects", "codegrove bootstrap is planned but not implemented yet"))
+	cmd.AddCommand(newBootstrapCommand(state))
 	cmd.AddCommand(newPlannedCommand("remove", "Remove a workspace", "codegrove remove is planned but not implemented yet"))
 	cmd.AddCommand(newPlannedCommand("info", "Show workspace info", "codegrove info is planned but not implemented yet"))
 	cmd.AddCommand(newMenuCommand(state))
@@ -336,6 +336,18 @@ func runMenu(ctx context.Context, state *appState) error {
 			fmt.Printf("%s\t%s\n", item.Name, item.Path)
 		}
 		return nil
+	case "edit":
+		ws, err := selectWorkspace(ctx, cfg, prompter)
+		if err != nil {
+			return err
+		}
+		return runEdit(ctx, state, cfg, prompter, ws, editOptions{})
+	case "bootstrap":
+		ws, err := selectWorkspace(ctx, cfg, prompter)
+		if err != nil {
+			return err
+		}
+		return runBootstrap(ctx, state, cfg, ws, bootstrapOptions{})
 	default:
 		return fmt.Errorf("%s is planned but not implemented yet", option.Label)
 	}
