@@ -287,3 +287,18 @@ Flags principais:
 ## Comandos Planejados
 
 - `codegrove remove-project` com suporte explicito a `--force`, se aprovado futuramente.
+
+## Build E Instalacao Local
+
+O processo local usa `make` e nao precisa de `sudo`.
+
+Comandos principais:
+
+- `make test`: executa `go test ./...`.
+- `make build`: gera `dist/codegrove` para a plataforma atual.
+- `make build-all`: gera binarios para macOS e Linux em `dist/`.
+- `make install`: instala `~/.local/bin/codegrove`.
+- `make uninstall`: remove somente `~/.local/bin/codegrove`.
+- `make clean`: remove somente `dist/`.
+
+Para usar `codegrove` em qualquer terminal, `~/.local/bin` precisa estar no `PATH`.

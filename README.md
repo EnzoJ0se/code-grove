@@ -26,8 +26,78 @@ Comandos ja disponiveis:
 ## Desenvolvimento
 
 ```sh
-go test ./...
+make test
+make build
+make build-all
 go run ./cmd/codegrove --help
+```
+
+## Build Local
+
+Para gerar o binario da plataforma atual:
+
+```sh
+make build
+```
+
+O binario fica em:
+
+```text
+dist/codegrove
+```
+
+Para gerar binarios locais para macOS e Linux:
+
+```sh
+make build-all
+```
+
+Artefatos gerados:
+
+```text
+dist/codegrove-darwin-arm64
+dist/codegrove-darwin-amd64
+dist/codegrove-linux-arm64
+dist/codegrove-linux-amd64
+```
+
+## Instalacao Local
+
+Para instalar no usuario atual, sem `sudo`:
+
+```sh
+make install
+```
+
+Isso copia `dist/codegrove` para:
+
+```text
+~/.local/bin/codegrove
+```
+
+Garanta que `~/.local/bin` esteja no `PATH`:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Validacao:
+
+```sh
+which codegrove
+codegrove --help
+```
+
+Para remover a instalacao local:
+
+```sh
+make uninstall
+```
+
+Para remover artefatos de build:
+
+```sh
+make clean
 ```
 
 ## Configuracao

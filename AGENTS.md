@@ -9,6 +9,10 @@ O produto principal e o binario `codegrove`. O codigo interno nao deve ser trata
 ## Comandos
 
 - `go test ./...`: executa a suite de testes.
+- `make test`: executa a suite de testes via Makefile.
+- `make build`: gera `dist/codegrove` para a plataforma atual.
+- `make build-all`: gera binarios locais para macOS e Linux.
+- `make install`: instala `codegrove` em `~/.local/bin/codegrove` sem `sudo`.
 - `go run ./cmd/codegrove --help`: valida o entrypoint da CLI.
 - `go run ./cmd/codegrove init --print`: imprime a config padrao.
 - `go run ./cmd/codegrove config show`: valida carregamento de config.
