@@ -68,6 +68,7 @@ Comportamento:
 - Usa o selector configurado para selecao quando `--project` nao e informado.
 - Resolve branch base conforme `git.baseBranchPriority`.
 - Monta e exibe um execution plan antes de executar.
+- Executa hooks `workspace.creating` apos confirmacao e antes de criar worktrees ou metadata.
 - Cria worktrees com `git worktree add`.
 - Escreve metadata em `.workspace/config.json` sem sobrescrever metadata existente.
 - Executa hooks `workspace.created`.
@@ -110,6 +111,7 @@ Comportamento:
 - Descobre projetos nos search roots configurados.
 - Ignora projetos que ja existem no workspace durante selecao interativa.
 - Monta e exibe um add plan antes de executar.
+- Executa hooks `project.adding` apos confirmacao e antes de criar worktrees, apenas para itens que serao executados.
 - Cria worktrees com `git worktree add`.
 - Atualiza `.workspace/config.json` com os projetos adicionados.
 - Executa hooks `project.added` para projetos criados.

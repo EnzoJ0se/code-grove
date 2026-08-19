@@ -17,6 +17,17 @@ Eles existem para manter tmux, opencode, editores e scripts pessoais fora do cor
 - `project.removed`
 - `project.bootstrap`
 
+## Ordem De Execucao
+
+- `workspace.creating` roda no `codegrove create` depois da confirmacao do plano e antes de criar diretorios, worktrees ou metadata.
+- `workspace.created` roda no `codegrove create` depois da criacao bem-sucedida do workspace.
+- `project.adding` roda no `codegrove add` depois da confirmacao do plano e antes do `git worktree add`, somente para projetos que serao criados ou reutilizarao branch existente.
+- `project.added` roda no `codegrove add` depois da criacao bem-sucedida de cada worktree.
+- `workspace.removing` e `project.removing` rodam antes das remocoes correspondentes.
+- `workspace.removed` e `project.removed` rodam somente apos remocoes bem-sucedidas.
+
+Quando um hook falha e nao usa `continueOnError=true`, a acao correspondente e abortada antes da proxima etapa.
+
 ## Exemplo
 
 ```yaml

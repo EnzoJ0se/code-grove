@@ -92,6 +92,11 @@ func runCreate(ctx context.Context, state *appState, cfg config.Config, prompter
 			return nil
 		}
 	}
+	hookCtx := createHookContext(plan)
+	if _, err := hooks.Run(ctx, state.runner, cfg, "workspace.creating", hookCtx, false); err != nil {
+		return err
+	}
+
 	result := workspace.ExecuteCreatePlan(ctx, cfg, git, plan)
 	if options.jsonOut {
 		if err := printJSON(result); err != nil {
@@ -103,7 +108,6 @@ func runCreate(ctx context.Context, state *appState, cfg config.Config, prompter
 	if result.Failed > 0 {
 		return fmt.Errorf("workspace creation finished with %d failure(s)", result.Failed)
 	}
-	hookCtx := hooks.Context{Workspace: hooks.WorkspaceContext{Name: plan.WorkspaceName, Path: plan.WorkspacePath, Branch: plan.WorkBranch, BaseBranch: firstPlanBaseBranch(plan)}}
 	if _, err := hooks.Run(ctx, state.runner, cfg, "workspace.created", hookCtx, false); err != nil {
 		return err
 	}
@@ -123,6 +127,10 @@ func runCreate(ctx context.Context, state *appState, cfg config.Config, prompter
 		}
 	}
 	return nil
+}
+
+func createHookContext(plan workspace.CreatePlan) hooks.Context {
+	return hooks.Context{Workspace: hooks.WorkspaceContext{Name: plan.WorkspaceName, Path: plan.WorkspacePath, Branch: plan.WorkBranch, BaseBranch: firstPlanBaseBranch(plan)}}
 }
 
 func selectCreateProjects(ctx context.Context, cfg config.Config, prompter interactive.Prompter, names []string) ([]discovery.Project, error) {

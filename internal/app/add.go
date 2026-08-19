@@ -87,6 +87,10 @@ func runAdd(ctx context.Context, state *appState, cfg config.Config, prompter in
 		}
 	}
 
+	if err := runProjectAddingHooks(ctx, state, cfg, plan); err != nil {
+		return err
+	}
+
 	result := workspace.ExecuteAddPlan(ctx, cfg, git, plan)
 	if options.jsonOut {
 		if err := printJSON(result); err != nil {
@@ -125,6 +129,32 @@ func runAdd(ctx context.Context, state *appState, cfg config.Config, prompter in
 		}
 	}
 	return nil
+}
+
+func runProjectAddingHooks(ctx context.Context, state *appState, cfg config.Config, plan workspace.AddPlan) error {
+	for _, item := range plan.Items {
+		if !isExecutableAddAction(item.Action) {
+			continue
+		}
+		hookCtx := hooks.Context{
+			Workspace: hooks.WorkspaceContext{Name: plan.WorkspaceName, Path: plan.WorkspacePath, Branch: plan.WorkBranch, BaseBranch: firstAddPlanBaseBranch(plan)},
+			Project: hooks.ProjectContext{
+				Name:       item.Project.Name,
+				Path:       item.Destination,
+				Source:     item.Project.Path,
+				BaseBranch: item.BaseBranch,
+				WorkBranch: item.WorkBranch,
+			},
+		}
+		if _, err := hooks.Run(ctx, state.runner, cfg, "project.adding", hookCtx, false); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func isExecutableAddAction(action workspace.AddAction) bool {
+	return action == workspace.AddCreateBranchAction || action == workspace.AddReuseBranchAction
 }
 
 func selectAddProjects(ctx context.Context, cfg config.Config, prompter interactive.Prompter, ws workspace.Workspace, names []string) ([]discovery.Project, error) {
