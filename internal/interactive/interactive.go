@@ -43,7 +43,7 @@ func (FZFPrompter) Select(ctx context.Context, prompt string, options []Option) 
 	if len(options) == 0 {
 		return Option{}, fmt.Errorf("no options available")
 	}
-	cmd := exec.CommandContext(ctx, "fzf", "--prompt", prompt+" > ", "--height", "60%", "--header", "ENTER confirm | ESC cancel")
+	cmd := exec.CommandContext(ctx, "fzf", fzfArgs(prompt, false)...)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return Option{}, err
@@ -54,8 +54,8 @@ func (FZFPrompter) Select(ctx context.Context, prompt string, options []Option) 
 	if err := cmd.Start(); err != nil {
 		return Option{}, err
 	}
-	for _, option := range options {
-		if _, err := fmt.Fprintln(stdin, option.Label); err != nil {
+	for i, option := range options {
+		if _, err := fmt.Fprintln(stdin, fzfOptionLine(i, option)); err != nil {
 			_ = stdin.Close()
 			return Option{}, err
 		}
@@ -66,20 +66,18 @@ func (FZFPrompter) Select(ctx context.Context, prompt string, options []Option) 
 	if err := cmd.Wait(); err != nil {
 		return Option{}, err
 	}
-	selected := strings.TrimSpace(out.String())
-	for _, option := range options {
-		if option.Label == selected {
-			return option, nil
-		}
+	index, err := fzfSelectionIndex(out.String(), len(options))
+	if err != nil {
+		return Option{}, err
 	}
-	return Option{}, fmt.Errorf("selection not found")
+	return options[index], nil
 }
 
 func (FZFPrompter) MultiSelect(ctx context.Context, prompt string, options []Option) ([]Option, error) {
 	if len(options) == 0 {
 		return nil, fmt.Errorf("no options available")
 	}
-	cmd := exec.CommandContext(ctx, "fzf", "--multi", "--prompt", prompt+" > ", "--height", "70%", "--header", "TAB mark | ENTER confirm | ESC cancel")
+	cmd := exec.CommandContext(ctx, "fzf", fzfArgs(prompt, true)...)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -90,8 +88,8 @@ func (FZFPrompter) MultiSelect(ctx context.Context, prompt string, options []Opt
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	for _, option := range options {
-		if _, err := fmt.Fprintln(stdin, option.Label); err != nil {
+	for i, option := range options {
+		if _, err := fmt.Fprintln(stdin, fzfOptionLine(i, option)); err != nil {
 			_ = stdin.Close()
 			return nil, err
 		}
@@ -102,20 +100,89 @@ func (FZFPrompter) MultiSelect(ctx context.Context, prompt string, options []Opt
 	if err := cmd.Wait(); err != nil {
 		return nil, err
 	}
-	selected := map[string]bool{}
-	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
-		line = strings.TrimSpace(line)
-		if line != "" {
-			selected[line] = true
-		}
+	selected, err := fzfSelectionIndexes(out.String(), len(options))
+	if err != nil {
+		return nil, err
 	}
 	result := make([]Option, 0, len(selected))
-	for _, option := range options {
-		if selected[option.Label] {
+	for i, option := range options {
+		if selected[i] {
 			result = append(result, option)
 		}
 	}
 	return result, nil
+}
+
+func fzfArgs(prompt string, multi bool) []string {
+	height := "60%"
+	header := "ENTER confirm | ESC cancel"
+	args := []string{
+		"--layout=reverse",
+		"--border=rounded",
+		"--height", height,
+		"--info=inline",
+		"--prompt", prompt + " > ",
+		"--pointer", ">",
+		"--header", header,
+		"--delimiter", "\t",
+		"--with-nth", "2..",
+	}
+	if multi {
+		height = "80%"
+		header = "TAB mark | ENTER confirm | ESC cancel"
+		args = []string{
+			"--multi",
+			"--layout=reverse",
+			"--border=rounded",
+			"--height", height,
+			"--info=inline",
+			"--prompt", prompt + " > ",
+			"--pointer", ">",
+			"--marker", "*",
+			"--header", header,
+			"--delimiter", "\t",
+			"--with-nth", "2..",
+		}
+	}
+	return args
+}
+
+func fzfOptionLine(index int, option Option) string {
+	return fmt.Sprintf("%d\t%s", index, fzfDisplayLabel(option.Label))
+}
+
+func fzfDisplayLabel(label string) string {
+	replacer := strings.NewReplacer("\t", " ", "\n", " ", "\r", " ")
+	return replacer.Replace(label)
+}
+
+func fzfSelectionIndex(output string, optionCount int) (int, error) {
+	line := strings.TrimSpace(output)
+	if line == "" {
+		return 0, fmt.Errorf("selection not found")
+	}
+	indexText, _, _ := strings.Cut(line, "\t")
+	index, err := strconv.Atoi(strings.TrimSpace(indexText))
+	if err != nil || index < 0 || index >= optionCount {
+		return 0, fmt.Errorf("selection not found")
+	}
+	return index, nil
+}
+
+func fzfSelectionIndexes(output string, optionCount int) (map[int]bool, error) {
+	selected := map[int]bool{}
+	for _, line := range strings.Split(strings.TrimSpace(output), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		index, err := fzfSelectionIndex(line, optionCount)
+		if err != nil {
+			return nil, err
+		}
+		selected[index] = true
+	}
+	return selected, nil
 }
 
 func (FZFPrompter) Input(prompt string) (string, error) {
