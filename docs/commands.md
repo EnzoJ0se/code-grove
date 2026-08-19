@@ -71,6 +71,7 @@ Comportamento:
 - Executa hooks `workspace.creating` apos confirmacao e antes de criar worktrees ou metadata.
 - Cria worktrees com `git worktree add`.
 - Escreve metadata em `.workspace/config.json` sem sobrescrever metadata existente.
+- Cria `AGENTS.md` estatico no workspace quando `workspaceHarness.agentsFile.enabled=true`, respeitando `overwrite`, com instrucoes genericas para agentes e descoberta de skills/harness.
 - Executa hooks `workspace.created`.
 - Executa bootstrap dos projetos criados quando `bootstrap.onCreate=true`, exceto quando `--no-bootstrap` e informado.
 

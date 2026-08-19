@@ -34,6 +34,13 @@ bootstrap:
   onCreate: false
   onAdd: true
 
+workspaceHarness:
+  agentsFile:
+    enabled: true
+    useCustom: true
+    path: AGENTS.md
+    overwrite: false
+
 hooks: {}
 
 safety:
@@ -62,6 +69,46 @@ Esse path preserva compatibilidade com os scripts atuais.
 - `builtin`: usa sempre prompts numericos simples no terminal.
 
 `interactive.enabled=false` desativa fluxos que precisam selecionar ou perguntar valores interativamente.
+
+## Workspace Harness
+
+`workspaceHarness` controla arquivos de apoio criados no root do workspace para agentes e harness.
+
+### `agentsFile`
+
+`workspaceHarness.agentsFile` controla a criacao de um `AGENTS.md` estatico no workspace.
+
+Exemplo:
+
+```yaml
+workspaceHarness:
+  agentsFile:
+    enabled: true
+    useCustom: true
+    path: AGENTS.md
+    overwrite: false
+```
+
+Campos:
+
+- `enabled`: quando `true`, cria o arquivo durante `codegrove create`; quando `false`, nao cria.
+- `useCustom`: quando `true`, tenta copiar `~/.config/codegrove/AGENTS.md`; se o arquivo nao existir, usa o template padrao embutido.
+- `path`: caminho relativo dentro do workspace onde o arquivo sera criado. O default e `AGENTS.md`.
+- `overwrite`: quando `false`, preserva arquivo existente; quando `true`, substitui pelo conteudo resolvido.
+
+O template padrao aponta `.workspace/config.json` como fonte primaria para descobrir projetos, paths e branches do workspace.
+
+Ele tambem define regras genericas para agentes:
+
+- respostas diretas, objetivas e bem estruturadas
+- validacao critica de premissas do operador quando elas forem importantes
+- questionamento de pedidos ambiguos, inseguros ou contraditorios
+- descoberta sob demanda de `AGENTS.md`, agents, skills, rules e configs de harness
+- paths comuns de skills como `.opencode/skills/<name>/SKILL.md`, `.agents/skills/<name>/SKILL.md` e `.claude/skills/<name>/SKILL.md`
+
+`path` precisa ser relativo ao workspace. Por seguranca, valores vazios, `.`, paths absolutos ou com segmentos `..` sao recusados.
+
+O arquivo customizado e copiado como esta, sem variaveis ou interpolacao.
 
 ## Bootstrap E Copy Rules
 

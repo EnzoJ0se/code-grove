@@ -19,10 +19,12 @@ type Config struct {
 	Git                GitConfig          `yaml:"git"`
 	Interactive        InteractiveConfig  `yaml:"interactive"`
 	Bootstrap          BootstrapConfig    `yaml:"bootstrap"`
+	WorkspaceHarness   WorkspaceHarness   `yaml:"workspaceHarness"`
 	CopyRules          []CopyRule         `yaml:"copyRules"`
 	BootstrapCommands  []BootstrapCommand `yaml:"bootstrapCommands"`
 	Hooks              map[string][]Hook  `yaml:"hooks"`
 	Safety             SafetyConfig       `yaml:"safety"`
+	ConfigDir          string             `yaml:"-"`
 }
 
 type GitConfig struct {
@@ -41,6 +43,17 @@ type InteractiveConfig struct {
 type BootstrapConfig struct {
 	OnCreate bool `yaml:"onCreate"`
 	OnAdd    bool `yaml:"onAdd"`
+}
+
+type WorkspaceHarness struct {
+	AgentsFile AgentsFileConfig `yaml:"agentsFile"`
+}
+
+type AgentsFileConfig struct {
+	Enabled   bool   `yaml:"enabled"`
+	UseCustom bool   `yaml:"useCustom"`
+	Path      string `yaml:"path"`
+	Overwrite bool   `yaml:"overwrite"`
 }
 
 type CopyRule struct {
@@ -110,6 +123,14 @@ func Defaults() Config {
 			OnCreate: false,
 			OnAdd:    true,
 		},
+		WorkspaceHarness: WorkspaceHarness{
+			AgentsFile: AgentsFileConfig{
+				Enabled:   true,
+				UseCustom: true,
+				Path:      "AGENTS.md",
+				Overwrite: false,
+			},
+		},
 		CopyRules: []CopyRule{
 			{From: ".env", To: ".env", IfMissing: true},
 			{From: "src/environments/environment.ts", To: "src/environments/environment.ts", IfMissing: true},
@@ -143,6 +164,7 @@ func Load(path string) (Config, error) {
 			return Config{}, err
 		}
 	}
+	cfg.ConfigDir = filepath.Dir(path)
 
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -154,6 +176,7 @@ func Load(path string) (Config, error) {
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return Config{}, err
 	}
+	cfg.ConfigDir = filepath.Dir(path)
 	return expandConfig(cfg)
 }
 

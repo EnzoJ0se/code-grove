@@ -196,6 +196,9 @@ func printCreateResult(result workspace.CreateResult) {
 	fmt.Printf("Created: %d\n", result.Created)
 	fmt.Printf("Skipped: %d\n", result.Skipped)
 	fmt.Printf("Failed:  %d\n", result.Failed)
+	for _, message := range result.Errors {
+		fmt.Printf("Error: %s\n", message)
+	}
 }
 
 func firstPlanBaseBranch(plan workspace.CreatePlan) string {

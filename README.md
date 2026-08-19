@@ -114,6 +114,19 @@ Para imprimir a config padrao:
 go run ./cmd/codegrove init --print
 ```
 
+Workspaces criados podem receber um `AGENTS.md` estatico no root para orientar agentes e harness. O arquivo aponta `.workspace/config.json` como fonte primaria dos projetos presentes e orienta descoberta sob demanda de agents, skills, rules e configs de ferramentas.
+
+```yaml
+workspaceHarness:
+  agentsFile:
+    enabled: true
+    useCustom: true
+    path: AGENTS.md
+    overwrite: false
+```
+
+Quando `useCustom=true`, o CodeGrove tenta copiar `~/.config/codegrove/AGENTS.md`; se esse arquivo nao existir, usa o template padrao embutido.
+
 ## Interatividade
 
 O selector padrao e `fzf`. Se `fzf` nao estiver instalado, o CodeGrove usa automaticamente o fallback built-in numerado.

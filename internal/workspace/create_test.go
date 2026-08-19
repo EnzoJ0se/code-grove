@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/enzojose/code-grove/internal/config"
@@ -91,6 +92,16 @@ func TestExecuteCreatePlanWritesMetadata(t *testing.T) {
 	}
 	if meta.WorkspaceName != "task-123" || len(meta.Projects) != 1 || meta.Projects[0].Name != "backend" {
 		t.Fatalf("unexpected metadata: %#v", meta)
+	}
+	content, err := os.ReadFile(filepath.Join(plan.WorkspacePath, "AGENTS.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(content), ".workspace/config.json") {
+		t.Fatalf("unexpected agents file content: %s", content)
+	}
+	if !strings.Contains(string(content), "Descoberta De Skills") {
+		t.Fatalf("agents file does not include skill discovery guidance: %s", content)
 	}
 }
 

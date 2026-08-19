@@ -46,6 +46,7 @@ type CreateResult struct {
 	Skipped         int                `json:"skipped"`
 	Failed          int                `json:"failed"`
 	CreatedProjects []metadata.Project `json:"createdProjects"`
+	Errors          []string           `json:"errors,omitempty"`
 }
 
 func BuildCreatePlan(ctx context.Context, cfg config.Config, git gitclient.Client, workspaceName string, projects []discovery.Project, baseOverride string) (CreatePlan, error) {
@@ -126,6 +127,7 @@ func ExecuteCreatePlan(ctx context.Context, cfg config.Config, git gitclient.Cli
 	_, exists, err := metadata.Read(plan.WorkspacePath)
 	if err != nil {
 		result.Failed++
+		result.Errors = append(result.Errors, err.Error())
 	} else if !exists {
 		meta := metadata.Workspace{
 			Version:        1,
@@ -138,7 +140,12 @@ func ExecuteCreatePlan(ctx context.Context, cfg config.Config, git gitclient.Cli
 		}
 		if err := metadata.Write(plan.WorkspacePath, meta); err != nil {
 			result.Failed++
+			result.Errors = append(result.Errors, err.Error())
 		}
+	}
+	if _, err := WriteWorkspaceAgentsFile(cfg, plan.WorkspacePath); err != nil {
+		result.Failed++
+		result.Errors = append(result.Errors, err.Error())
 	}
 	return result
 }
