@@ -55,3 +55,7 @@ interactive:
   enabled: true
   selector: builtin
 ```
+
+## Seguranca
+
+Workspaces informados por argumento precisam resolver para filhos diretos de `workspacesRoot`; symlinks sao recusados. `copyRules` de bootstrap tambem sao confinadas ao projeto-base e ao projeto do workspace.

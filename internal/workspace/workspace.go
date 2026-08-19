@@ -47,14 +47,40 @@ func Resolve(root string, nameOrPath string) (Workspace, error) {
 	if !filepath.IsAbs(nameOrPath) {
 		path = filepath.Join(root, nameOrPath)
 	}
-	info, err := os.Stat(path)
+	info, err := os.Lstat(path)
 	if err != nil {
 		return Workspace{}, err
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return Workspace{}, fmt.Errorf("refusing to resolve symlink workspace: %s", path)
 	}
 	if !info.IsDir() {
 		return Workspace{}, fmt.Errorf("workspace is not a directory: %s", path)
 	}
-	return Workspace{Name: filepath.Base(path), Path: path}, nil
+	rootPath, err := canonicalExistingPath(root)
+	if err != nil {
+		return Workspace{}, err
+	}
+	workspacePath, err := canonicalExistingPath(path)
+	if err != nil {
+		return Workspace{}, err
+	}
+	if !isDirectChild(rootPath, workspacePath) {
+		return Workspace{}, fmt.Errorf("workspace must be a direct child of workspaces root: %s", path)
+	}
+	return Workspace{Name: filepath.Base(workspacePath), Path: workspacePath}, nil
+}
+
+func canonicalExistingPath(path string) (string, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	resolved, err := filepath.EvalSymlinks(abs)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Clean(resolved), nil
 }
 
 func SanitizeName(input string) string {

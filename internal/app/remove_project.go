@@ -152,7 +152,7 @@ func printRemoveProjectResult(result workspace.RemoveProjectResult) {
 
 func hasBlockedRemoveProjectItems(plan workspace.RemoveProjectPlan) bool {
 	for _, item := range plan.Items {
-		if item.Action != workspace.RemoveProjectActionRemove {
+		if item.Action == workspace.RemoveProjectActionBlockedDirty || item.Action == workspace.RemoveProjectActionError || item.Action == workspace.RemoveProjectActionSkipNotLinked {
 			return true
 		}
 	}

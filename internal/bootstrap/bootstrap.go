@@ -158,9 +158,22 @@ func RunProject(ctx context.Context, cfg config.Config, runner run.Runner, proje
 }
 
 func applyCopyRule(project Project, rule config.CopyRule, dryRun bool) CopyAction {
-	from := filepath.Join(project.Source, rule.From)
-	to := filepath.Join(project.Path, rule.To)
+	fromRel, err := cleanCopyRulePath(rule.From, "from")
+	if err != nil {
+		return CopyAction{From: rule.From, To: rule.To, Status: "failed", Error: err.Error()}
+	}
+	toRel, err := cleanCopyRulePath(rule.To, "to")
+	if err != nil {
+		return CopyAction{From: rule.From, To: rule.To, Status: "failed", Error: err.Error()}
+	}
+	from := filepath.Join(project.Source, fromRel)
+	to := filepath.Join(project.Path, toRel)
 	action := CopyAction{From: from, To: to}
+	if !isInsideDir(project.Source, from) || !isInsideDir(project.Path, to) {
+		action.Status = "failed"
+		action.Error = "copy rule path escapes project directory"
+		return action
+	}
 	if _, err := os.Stat(from); err != nil {
 		action.Status = "missing-source"
 		return action
@@ -180,6 +193,41 @@ func applyCopyRule(project Project, rule config.CopyRule, dryRun bool) CopyActio
 	}
 	action.Status = "copied"
 	return action
+}
+
+func cleanCopyRulePath(path string, field string) (string, error) {
+	if path == "" {
+		return "", fmt.Errorf("copy rule %s path is required", field)
+	}
+	if filepath.IsAbs(path) {
+		return "", fmt.Errorf("copy rule %s path must be relative: %s", field, path)
+	}
+	for _, segment := range strings.Split(filepath.ToSlash(path), "/") {
+		if segment == ".." {
+			return "", fmt.Errorf("copy rule %s path must not contain '..': %s", field, path)
+		}
+	}
+	cleaned := filepath.Clean(path)
+	if cleaned == "." {
+		return "", fmt.Errorf("copy rule %s path must not be current directory", field)
+	}
+	return cleaned, nil
+}
+
+func isInsideDir(root string, path string) bool {
+	rootAbs, err := filepath.Abs(root)
+	if err != nil {
+		return false
+	}
+	pathAbs, err := filepath.Abs(path)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(filepath.Clean(rootAbs), filepath.Clean(pathAbs))
+	if err != nil {
+		return false
+	}
+	return rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 func copyPath(from, to string) error {

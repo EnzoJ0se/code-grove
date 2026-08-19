@@ -6,6 +6,8 @@ Sem argumentos, abre o menu interativo.
 
 O selector padrao e `fzf`. Quando `fzf` nao esta disponivel, o menu usa o fallback built-in numerado. Tambem e possivel forcar esse fallback com `interactive.selector: builtin`.
 
+Quando um comando recebe `[workspace]`, o valor precisa resolver para um filho direto de `workspacesRoot`. Paths absolutos sao aceitos apenas quando apontam para um workspace direto dentro desse root. Workspaces symlink sao recusados.
+
 ## `codegrove init`
 
 Cria ou imprime a config global.
@@ -60,6 +62,7 @@ Flags principais:
 Comportamento:
 
 - Sanitiza o nome do workspace para uso seguro como path e branch.
+- Rejeita nomes invalidos como `.`, `..` ou paths vazios apos sanitizacao.
 - Substitui `/` por `-` para preservar workspace como filho direto de `workspacesRoot`.
 - Descobre projetos nos search roots configurados.
 - Usa o selector configurado para selecao quando `--project` nao e informado.
@@ -100,6 +103,7 @@ Flags principais:
 Comportamento:
 
 - Resolve o workspace informado ou seleciona um workspace interativamente.
+- Recusa workspace fora de `workspacesRoot` ou workspace symlink.
 - Le `.workspace/config.json` quando existir.
 - Usa `workBranch` da metadata como branch de trabalho preferencial.
 - Usa `baseBranch` da metadata como branch base preferencial, exceto quando `--base` e informado.
@@ -141,6 +145,7 @@ Back
 Comportamento:
 
 - Resolve o workspace informado ou seleciona um workspace interativamente.
+- Recusa workspace fora de `workspacesRoot` ou workspace symlink.
 - A opcao `Add projects` reutiliza o fluxo de `codegrove add`.
 - A opcao `Remove projects` reutiliza o fluxo de `codegrove remove-project`.
 - A opcao `Bootstrap projects` reutiliza o fluxo de `codegrove bootstrap`.
@@ -171,6 +176,7 @@ Comportamento:
 - Encontra projetos Git filhos diretos do workspace.
 - Resolve o projeto-base usando `git rev-parse --path-format=absolute --git-common-dir`.
 - Aplica `copyRules` da config global, sem sobrescrever destinos existentes.
+- Recusa `copyRules` com paths absolutos, vazios, `.` ou segmentos `..`.
 - Recusa copiar symlinks.
 - Executa `bootstrapCommands` quando as condicoes `when.files` e `when.missingFiles` forem atendidas.
 - Executa comandos no diretorio do projeto do workspace.
@@ -199,6 +205,7 @@ Flags principais:
 Comportamento:
 
 - Resolve o workspace informado ou seleciona um workspace interativamente.
+- Recusa workspace fora de `workspacesRoot` ou workspace symlink.
 - Seleciona worktrees Git vinculados quando `--project` nao e informado.
 - Bloqueia remocao quando um projeto selecionado esta sujo e `safety.blockRemoveWithDirtyProjects=true`.
 - Recusa remover clones Git normais ou conteudo que nao seja linked worktree.
@@ -228,8 +235,7 @@ Flags principais:
 Comportamento:
 
 - Resolve o workspace informado ou seleciona um workspace interativamente.
-- Valida que o workspace esta dentro de `workspacesRoot` e, por padrao, que e filho direto.
-- Recusa remover workspace que seja symlink.
+- Recusa workspace fora de `workspacesRoot` ou workspace symlink.
 - Encontra projetos Git filhos diretos do workspace.
 - Bloqueia linked worktrees sujos quando `safety.blockRemoveWithDirtyProjects=true`.
 - Trata clones Git normais e conteudo nao-Git como conteudo restante.

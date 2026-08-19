@@ -62,3 +62,20 @@ Esse path preserva compatibilidade com os scripts atuais.
 - `builtin`: usa sempre prompts numericos simples no terminal.
 
 `interactive.enabled=false` desativa fluxos que precisam selecionar ou perguntar valores interativamente.
+
+## Bootstrap E Copy Rules
+
+`copyRules.from` sempre e resolvido a partir do projeto-base.
+
+`copyRules.to` sempre e resolvido a partir do projeto no workspace.
+
+Por seguranca, ambos devem ser paths relativos e nao podem ser vazios, `.`, absolutos ou conter segmentos `..`.
+
+Exemplo valido:
+
+```yaml
+copyRules:
+  - from: .env
+    to: .env
+    ifMissing: true
+```

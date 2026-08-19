@@ -2,7 +2,6 @@ package workspace
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"github.com/enzojose/code-grove/internal/discovery"
 	gitclient "github.com/enzojose/code-grove/internal/git"
 	"github.com/enzojose/code-grove/internal/metadata"
+	"github.com/enzojose/code-grove/internal/safety"
 )
 
 type CreateAction string
@@ -50,8 +50,8 @@ type CreateResult struct {
 
 func BuildCreatePlan(ctx context.Context, cfg config.Config, git gitclient.Client, workspaceName string, projects []discovery.Project, baseOverride string) (CreatePlan, error) {
 	workspaceName = SanitizeName(workspaceName)
-	if workspaceName == "" {
-		return CreatePlan{}, fmt.Errorf("invalid workspace name after sanitization")
+	if err := safety.ValidateWorkspaceName(workspaceName); err != nil {
+		return CreatePlan{}, err
 	}
 	workBranch := renderBranchName(cfg.Git.BranchNameTemplate, workspaceName)
 	plan := CreatePlan{

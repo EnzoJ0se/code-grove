@@ -46,6 +46,16 @@ func TestBuildCreatePlan(t *testing.T) {
 	}
 }
 
+func TestBuildCreatePlanRejectsDotNames(t *testing.T) {
+	cfg := config.Defaults()
+	cfg.WorkspacesRoot = t.TempDir()
+	for _, name := range []string{".", ".."} {
+		if _, err := BuildCreatePlan(context.Background(), cfg, gitclient.Client{Runner: &fakeRunner{}}, name, nil, ""); err == nil {
+			t.Fatalf("expected %q to be rejected", name)
+		}
+	}
+}
+
 func TestExecuteCreatePlanWritesMetadata(t *testing.T) {
 	cfg := config.Defaults()
 	cfg.WorkspacesRoot = t.TempDir()

@@ -105,6 +105,48 @@ func TestRunProjectDryRunDoesNotCopyOrRun(t *testing.T) {
 	}
 }
 
+func TestRunProjectRejectsCopyRuleFromTraversal(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "source")
+	project := filepath.Join(root, "workspace", "project")
+	if err := os.MkdirAll(source, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(project, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	result := RunProject(context.Background(), config.Config{
+		CopyRules: []config.CopyRule{{From: "../secret", To: ".env", IfMissing: true}},
+	}, &fakeRunner{}, Project{Name: "project", Path: project, Source: source}, false)
+	if result.Failures != 1 || len(result.Copies) != 1 || result.Copies[0].Status != "failed" {
+		t.Fatalf("unexpected result: %#v", result)
+	}
+}
+
+func TestRunProjectRejectsCopyRuleToTraversal(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "source")
+	project := filepath.Join(root, "workspace", "project")
+	if err := os.MkdirAll(source, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(project, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, ".env"), []byte("APP_ENV=test\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	result := RunProject(context.Background(), config.Config{
+		CopyRules: []config.CopyRule{{From: ".env", To: "../.env", IfMissing: true}},
+	}, &fakeRunner{}, Project{Name: "project", Path: project, Source: source}, false)
+	if result.Failures != 1 || len(result.Copies) != 1 || result.Copies[0].Status != "failed" {
+		t.Fatalf("unexpected result: %#v", result)
+	}
+	if _, err := os.Stat(filepath.Join(root, "workspace", ".env")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("copy escaped project dir, err=%v", err)
+	}
+}
+
 func TestDiscoverProjectsUsesGitCommonDir(t *testing.T) {
 	workspace := t.TempDir()
 	projectPath := filepath.Join(workspace, "backend")
