@@ -296,12 +296,22 @@ O processo local usa `make` e nao precisa de `sudo`.
 
 Comandos principais:
 
+- `make tools`: instala `goimports`, `golangci-lint` e `govulncheck` via `go install`, sem Homebrew.
+- `make fmt`: aplica `gofmt` e `goimports` em `cmd` e `internal`.
+- `make fmt-check`: valida formatacao/imports sem modificar arquivos.
 - `make test`: executa `go test ./...`.
+- `make vet`: executa `go vet ./...`.
+- `make lint`: executa `golangci-lint run ./...`.
+- `make lint-fix`: executa `golangci-lint run --fix ./...`.
+- `make vuln`: executa `govulncheck ./...`.
+- `make check`: executa `fmt-check`, `test`, `vet` e `lint`.
 - `make build`: gera `dist/codegrove` para a plataforma atual.
 - `make build-all`: gera binarios para macOS e Linux em `dist/`.
 - `make install`: instala `~/.local/bin/codegrove` e cria o alias `~/.local/bin/cg`.
 - `make uninstall`: remove `~/.local/bin/codegrove` e remove `~/.local/bin/cg` quando o alias aponta para o binario instalado.
 - `make clean`: remove somente `dist/`.
+
+Os binarios instalados por `make tools` ficam no diretorio configurado pelo Go, normalmente `$(go env GOPATH)/bin`. Esse diretorio precisa estar no `PATH` para executar os targets `fmt`, `lint`, `lint-fix` e `vuln` sem informar caminhos customizados.
 
 Para usar `codegrove` ou `cg` em qualquer terminal, `~/.local/bin` precisa estar no `PATH`.
 

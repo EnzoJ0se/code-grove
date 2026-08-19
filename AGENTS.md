@@ -9,7 +9,15 @@ O produto principal e o binario `codegrove`. O codigo interno nao deve ser trata
 ## Comandos
 
 - `go test ./...`: executa a suite de testes.
+- `make tools`: instala goimports, golangci-lint e govulncheck via `go install`.
+- `make fmt`: aplica `gofmt` e `goimports`.
+- `make fmt-check`: valida formatacao/imports sem modificar arquivos.
 - `make test`: executa a suite de testes via Makefile.
+- `make vet`: executa `go vet ./...`.
+- `make lint`: executa `golangci-lint run ./...`.
+- `make lint-fix`: executa `golangci-lint run --fix ./...`.
+- `make vuln`: executa `govulncheck ./...`.
+- `make check`: executa `fmt-check`, `test`, `vet` e `lint`.
 - `make build`: gera `dist/codegrove` para a plataforma atual.
 - `make build-all`: gera binarios locais para macOS e Linux.
 - `make install`: instala `codegrove` em `~/.local/bin/codegrove` sem `sudo`.
