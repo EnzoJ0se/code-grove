@@ -299,8 +299,10 @@ Comandos principais:
 - `make test`: executa `go test ./...`.
 - `make build`: gera `dist/codegrove` para a plataforma atual.
 - `make build-all`: gera binarios para macOS e Linux em `dist/`.
-- `make install`: instala `~/.local/bin/codegrove`.
-- `make uninstall`: remove somente `~/.local/bin/codegrove`.
+- `make install`: instala `~/.local/bin/codegrove` e cria o alias `~/.local/bin/cg`.
+- `make uninstall`: remove `~/.local/bin/codegrove` e remove `~/.local/bin/cg` quando o alias aponta para o binario instalado.
 - `make clean`: remove somente `dist/`.
 
-Para usar `codegrove` em qualquer terminal, `~/.local/bin` precisa estar no `PATH`.
+Para usar `codegrove` ou `cg` em qualquer terminal, `~/.local/bin` precisa estar no `PATH`.
+
+O alias `cg` e um symlink local para `codegrove`. A instalacao nao sobrescreve um arquivo `cg` existente que nao pertenca ao CodeGrove.
