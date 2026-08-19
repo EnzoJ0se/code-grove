@@ -65,6 +65,28 @@ func TestExecuteRemoveWorkspacePlanKeepsWorkspaceWithLeftovers(t *testing.T) {
 	}
 }
 
+func TestValidateWorkspaceTargetBlocksOutsideRoot(t *testing.T) {
+	root := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "task-123")
+	if err := os.MkdirAll(outside, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateWorkspaceTarget(root, Workspace{Name: "task-123", Path: outside}, true); err == nil {
+		t.Fatal("expected outside workspace to be blocked")
+	}
+}
+
+func TestValidateWorkspaceTargetBlocksNestedWorkspace(t *testing.T) {
+	root := t.TempDir()
+	nested := filepath.Join(root, "parent", "task-123")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateWorkspaceTarget(root, Workspace{Name: "task-123", Path: nested}, true); err == nil {
+		t.Fatal("expected nested workspace to be blocked")
+	}
+}
+
 func osMkdirAll(path string) error {
 	return os.MkdirAll(path, 0o755)
 }

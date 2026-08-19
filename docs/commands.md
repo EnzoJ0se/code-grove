@@ -4,6 +4,8 @@
 
 Sem argumentos, abre o menu interativo.
 
+O selector padrao e `fzf`. Quando `fzf` nao esta disponivel, o menu usa o fallback built-in numerado. Tambem e possivel forcar esse fallback com `interactive.selector: builtin`.
+
 ## `codegrove init`
 
 Cria ou imprime a config global.
@@ -60,7 +62,7 @@ Comportamento:
 - Sanitiza o nome do workspace para uso seguro como path e branch.
 - Substitui `/` por `-` para preservar workspace como filho direto de `workspacesRoot`.
 - Descobre projetos nos search roots configurados.
-- Usa `fzf` para selecao quando `--project` nao e informado.
+- Usa o selector configurado para selecao quando `--project` nao e informado.
 - Resolve branch base conforme `git.baseBranchPriority`.
 - Monta e exibe um execution plan antes de executar.
 - Cria worktrees com `git worktree add`.
@@ -279,4 +281,3 @@ Flags principais:
 ## Comandos Planejados
 
 - `codegrove remove-project` com suporte explicito a `--force`, se aprovado futuramente.
-- Fallback interativo built-in sem `fzf`.

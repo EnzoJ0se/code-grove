@@ -288,10 +288,10 @@ func runMenu(ctx context.Context, state *appState) error {
 	if !cfg.Interactive.Enabled {
 		return fmt.Errorf("interactive mode is disabled")
 	}
-	if cfg.Interactive.Selector != "fzf" {
-		return fmt.Errorf("unsupported selector: %s", cfg.Interactive.Selector)
+	prompter, err := prompterForConfig(cfg)
+	if err != nil {
+		return err
 	}
-	prompter := interactive.FZFPrompter{}
 	option, err := prompter.Select(ctx, "CodeGrove", []interactive.Option{
 		{Label: "Open workspace", Value: "open"},
 		{Label: "Create workspace", Value: "create"},
@@ -354,8 +354,18 @@ func resolveWorkspaceArg(ctx context.Context, cfg config.Config, args []string) 
 	if len(args) == 1 {
 		return workspace.Resolve(cfg.WorkspacesRoot, args[0])
 	}
-	prompter := interactive.FZFPrompter{}
+	if !cfg.Interactive.Enabled {
+		return workspace.Workspace{}, fmt.Errorf("interactive mode is disabled")
+	}
+	prompter, err := prompterForConfig(cfg)
+	if err != nil {
+		return workspace.Workspace{}, err
+	}
 	return selectWorkspace(ctx, cfg, prompter)
+}
+
+func prompterForConfig(cfg config.Config) (interactive.Prompter, error) {
+	return interactive.NewPrompter(cfg.Interactive.Selector)
 }
 
 func selectWorkspace(ctx context.Context, cfg config.Config, prompter interactive.Prompter) (workspace.Workspace, error) {

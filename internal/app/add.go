@@ -28,7 +28,11 @@ func newAddCommand(state *appState) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runAdd(cmd.Context(), state, cfg, interactive.FZFPrompter{}, ws, options)
+			prompter, err := prompterForConfig(cfg)
+			if err != nil {
+				return err
+			}
+			return runAdd(cmd.Context(), state, cfg, prompter, ws, options)
 		},
 	}
 	cmd.Flags().StringVar(&options.baseOverride, "base", "", "use the same base branch for selected projects")

@@ -33,7 +33,11 @@ func newRemoveCommand(state *appState) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runRemove(cmd.Context(), state, cfg, interactive.FZFPrompter{}, ws, options)
+			prompter, err := prompterForConfig(cfg)
+			if err != nil {
+				return err
+			}
+			return runRemove(cmd.Context(), state, cfg, prompter, ws, options)
 		},
 	}
 	cmd.Flags().BoolVar(&options.yes, "yes", false, "skip confirmation after safety checks pass")

@@ -28,7 +28,11 @@ func newCreateCommand(state *appState) *cobra.Command {
 			if len(args) == 1 {
 				workspaceName = args[0]
 			}
-			return runCreate(cmd.Context(), state, cfg, interactive.FZFPrompter{}, workspaceName, options)
+			prompter, err := prompterForConfig(cfg)
+			if err != nil {
+				return err
+			}
+			return runCreate(cmd.Context(), state, cfg, prompter, workspaceName, options)
 		},
 	}
 	cmd.Flags().StringVar(&options.baseOverride, "base", "", "use the same base branch for selected projects")

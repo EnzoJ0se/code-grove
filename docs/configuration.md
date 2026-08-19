@@ -53,3 +53,12 @@ Cada workspace usa:
 ```
 
 Esse path preserva compatibilidade com os scripts atuais.
+
+## Interatividade
+
+`interactive.selector` aceita:
+
+- `fzf`: tenta usar `fzf` e cai para o selector built-in quando `fzf` nao estiver disponivel.
+- `builtin`: usa sempre prompts numericos simples no terminal.
+
+`interactive.enabled=false` desativa fluxos que precisam selecionar ou perguntar valores interativamente.

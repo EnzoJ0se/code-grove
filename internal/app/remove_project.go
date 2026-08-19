@@ -33,7 +33,11 @@ func newRemoveProjectCommand(state *appState) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runRemoveProject(cmd.Context(), state, cfg, interactive.FZFPrompter{}, ws, options)
+			prompter, err := prompterForConfig(cfg)
+			if err != nil {
+				return err
+			}
+			return runRemoveProject(cmd.Context(), state, cfg, prompter, ws, options)
 		},
 	}
 	cmd.Flags().StringArrayVar(&options.projectNames, "project", nil, "remove project by name without selecting interactively")

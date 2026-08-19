@@ -79,7 +79,7 @@ func InspectProjectChildren(ctx context.Context, git gitclient.Client, workspace
 			info.Error = err.Error()
 		} else {
 			info.Source = source
-			info.IsLinkedWorktree = filepath.Clean(source) != filepath.Clean(path)
+			info.IsLinkedWorktree = !samePath(source, path)
 		}
 		dirty, err := git.IsDirty(ctx, path)
 		if err != nil {
@@ -152,4 +152,21 @@ func isDirectChild(parent, child string) bool {
 		return false
 	}
 	return filepath.Dir(rel) == "."
+}
+
+func samePath(a, b string) bool {
+	aInfo, aErr := os.Stat(a)
+	bInfo, bErr := os.Stat(b)
+	if aErr == nil && bErr == nil {
+		return os.SameFile(aInfo, bInfo)
+	}
+	aAbs, aErr := filepath.Abs(a)
+	if aErr != nil {
+		aAbs = a
+	}
+	bAbs, bErr := filepath.Abs(b)
+	if bErr != nil {
+		bAbs = b
+	}
+	return filepath.Clean(aAbs) == filepath.Clean(bAbs)
 }

@@ -4,8 +4,10 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 )
 
@@ -22,6 +24,20 @@ type Prompter interface {
 }
 
 type FZFPrompter struct{}
+
+func NewPrompter(selector string) (Prompter, error) {
+	switch selector {
+	case "", "fzf":
+		if _, err := exec.LookPath("fzf"); err == nil {
+			return FZFPrompter{}, nil
+		}
+		return BuiltinPrompter{}, nil
+	case "builtin":
+		return BuiltinPrompter{}, nil
+	default:
+		return nil, fmt.Errorf("unsupported selector: %s", selector)
+	}
+}
 
 func (FZFPrompter) Select(ctx context.Context, prompt string, options []Option) (Option, error) {
 	if len(options) == 0 {
@@ -100,14 +116,117 @@ func (FZFPrompter) Input(prompt string) (string, error) {
 }
 
 func (FZFPrompter) Confirm(prompt string, defaultValue bool) (bool, error) {
+	return confirm(os.Stdin, os.Stdout, prompt, defaultValue)
+}
+
+type BuiltinPrompter struct {
+	In  io.Reader
+	Out io.Writer
+}
+
+func (p BuiltinPrompter) Select(ctx context.Context, prompt string, options []Option) (Option, error) {
+	if len(options) == 0 {
+		return Option{}, fmt.Errorf("no options available")
+	}
+	if err := ctx.Err(); err != nil {
+		return Option{}, err
+	}
+	out := p.writer()
+	fmt.Fprintf(out, "%s:\n", prompt)
+	for i, option := range options {
+		fmt.Fprintf(out, "%d. %s\n", i+1, option.Label)
+	}
+	fmt.Fprint(out, "Choose number: ")
+	line, err := p.readLine()
+	if err != nil {
+		return Option{}, err
+	}
+	index, err := strconv.Atoi(strings.TrimSpace(line))
+	if err != nil || index < 1 || index > len(options) {
+		return Option{}, fmt.Errorf("invalid selection")
+	}
+	return options[index-1], nil
+}
+
+func (p BuiltinPrompter) MultiSelect(ctx context.Context, prompt string, options []Option) ([]Option, error) {
+	if len(options) == 0 {
+		return nil, fmt.Errorf("no options available")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	out := p.writer()
+	fmt.Fprintf(out, "%s:\n", prompt)
+	for i, option := range options {
+		fmt.Fprintf(out, "%d. %s\n", i+1, option.Label)
+	}
+	fmt.Fprint(out, "Choose numbers separated by comma: ")
+	line, err := p.readLine()
+	if err != nil {
+		return nil, err
+	}
+	line = strings.TrimSpace(line)
+	if line == "" {
+		return nil, nil
+	}
+	selected := map[int]bool{}
+	fields := strings.FieldsFunc(line, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' })
+	result := make([]Option, 0, len(fields))
+	for _, field := range fields {
+		index, err := strconv.Atoi(strings.TrimSpace(field))
+		if err != nil || index < 1 || index > len(options) {
+			return nil, fmt.Errorf("invalid selection: %s", field)
+		}
+		if selected[index] {
+			continue
+		}
+		selected[index] = true
+		result = append(result, options[index-1])
+	}
+	return result, nil
+}
+
+func (p BuiltinPrompter) Input(prompt string) (string, error) {
+	fmt.Fprintf(p.writer(), "%s: ", prompt)
+	return p.readLine()
+}
+
+func (p BuiltinPrompter) Confirm(prompt string, defaultValue bool) (bool, error) {
+	return confirm(p.reader(), p.writer(), prompt, defaultValue)
+}
+
+func (p BuiltinPrompter) reader() io.Reader {
+	if p.In != nil {
+		return p.In
+	}
+	return os.Stdin
+}
+
+func (p BuiltinPrompter) writer() io.Writer {
+	if p.Out != nil {
+		return p.Out
+	}
+	return os.Stdout
+}
+
+func (p BuiltinPrompter) readLine() (string, error) {
+	reader := bufio.NewReader(p.reader())
+	value, err := reader.ReadString('\n')
+	if err != nil && err != io.EOF {
+		return "", err
+	}
+	return strings.TrimSpace(value), nil
+}
+
+func confirm(in io.Reader, out io.Writer, prompt string, defaultValue bool) (bool, error) {
 	suffix := "[y/N]"
 	if defaultValue {
 		suffix = "[Y/n]"
 	}
-	fmt.Printf("%s %s: ", prompt, suffix)
-	reader := bufio.NewReader(os.Stdin)
+	fmt.Fprintf(out, "%s %s: ", prompt, suffix)
+	reader := bufio.NewReader(in)
 	value, err := reader.ReadString('\n')
-	if err != nil {
+	if err != nil && err != io.EOF {
 		return false, err
 	}
 	value = strings.TrimSpace(strings.ToLower(value))

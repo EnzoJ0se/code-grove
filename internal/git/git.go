@@ -81,7 +81,7 @@ func (c Client) BaseProjectDir(ctx context.Context, dir string) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	return filepath.Dir(commonDir), nil
+	return filepath.Dir(filepath.Clean(commonDir)), nil
 }
 
 func (c Client) runner() run.Runner {

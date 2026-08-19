@@ -4,7 +4,7 @@ CLI em Go para gerenciar Git worktrees e workspaces de desenvolvimento.
 
 ## Status
 
-Projeto em setup inicial.
+MVP inicial funcional.
 
 Comandos ja disponiveis:
 
@@ -42,4 +42,16 @@ Para imprimir a config padrao:
 
 ```sh
 go run ./cmd/codegrove init --print
+```
+
+## Interatividade
+
+O selector padrao e `fzf`. Se `fzf` nao estiver instalado, o CodeGrove usa automaticamente o fallback built-in numerado.
+
+Para forcar o fallback sem tentar `fzf`:
+
+```yaml
+interactive:
+  enabled: true
+  selector: builtin
 ```
