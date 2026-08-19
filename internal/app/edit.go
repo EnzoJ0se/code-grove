@@ -53,11 +53,11 @@ func runEdit(ctx context.Context, state *appState, cfg config.Config, prompter i
 	case "add":
 		return runAdd(ctx, state, cfg, prompter, ws, addOptions{yes: options.yes, noBootstrap: options.noBootstrap})
 	case "remove-project":
-		return fmt.Errorf("codegrove remove-project is planned but not implemented yet")
+		return runRemoveProject(ctx, state, cfg, prompter, ws, removeProjectOptions{yes: options.yes})
 	case "bootstrap":
 		return runBootstrap(ctx, state, cfg, ws, bootstrapOptions{})
 	case "info":
-		return fmt.Errorf("codegrove info is planned but not implemented yet")
+		return runInfo(ctx, state, ws, infoOptions{})
 	default:
 		return fmt.Errorf("unsupported edit action: %s", selected.Value)
 	}

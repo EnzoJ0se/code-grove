@@ -18,9 +18,9 @@ func TestRunEditBack(t *testing.T) {
 	}
 }
 
-func TestRunEditPlannedAction(t *testing.T) {
+func TestRunEditRemoveProjectDelegates(t *testing.T) {
 	err := runEdit(context.Background(), &appState{runner: run.ExecRunner{}}, config.Defaults(), fakePrompter{selectValue: "remove-project"}, workspace.Workspace{Name: "task", Path: t.TempDir()}, editOptions{})
-	if err == nil || !strings.Contains(err.Error(), "remove-project") {
+	if err == nil || !strings.Contains(err.Error(), "no projects selected") {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }

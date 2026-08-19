@@ -18,13 +18,10 @@ Comandos ja disponiveis:
 - `codegrove edit`
 - `codegrove bootstrap`
 - `codegrove open`
-- `codegrove hook run`
-
-Comandos planejados e ja expostos como skeleton:
-
 - `codegrove remove-project`
 - `codegrove remove`
 - `codegrove info`
+- `codegrove hook run`
 
 ## Desenvolvimento
 

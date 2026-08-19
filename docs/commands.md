@@ -140,8 +140,9 @@ Comportamento:
 
 - Resolve o workspace informado ou seleciona um workspace interativamente.
 - A opcao `Add projects` reutiliza o fluxo de `codegrove add`.
+- A opcao `Remove projects` reutiliza o fluxo de `codegrove remove-project`.
 - A opcao `Bootstrap projects` reutiliza o fluxo de `codegrove bootstrap`.
-- As opcoes `Remove projects` e `Show info` ainda retornam erro explicito de comando planejado.
+- A opcao `Show info` reutiliza o fluxo de `codegrove info`.
 
 ## `codegrove bootstrap [workspace]`
 
@@ -174,6 +175,91 @@ Comportamento:
 - Continua processando projetos e comandos apos falhas, mas retorna erro ao final se houver failures.
 - Executa hooks `project.bootstrap` apos bootstrap real de cada projeto.
 
+## `codegrove remove-project [workspace]`
+
+Remove projetos selecionados de um workspace.
+
+Exemplos:
+
+```sh
+codegrove remove-project
+codegrove remove-project task_123
+codegrove remove-project task_123 --project backend
+codegrove remove-project task_123 --project backend --yes
+```
+
+Flags principais:
+
+- `--project <name>`: remove por nome de projeto sem selecao interativa. Pode repetir.
+- `--yes`: pula confirmacao somente depois das checagens de seguranca passarem.
+- `--json`: imprime resultado em JSON.
+
+Comportamento:
+
+- Resolve o workspace informado ou seleciona um workspace interativamente.
+- Seleciona worktrees Git vinculados quando `--project` nao e informado.
+- Bloqueia remocao quando um projeto selecionado esta sujo e `safety.blockRemoveWithDirtyProjects=true`.
+- Recusa remover clones Git normais ou conteudo que nao seja linked worktree.
+- Executa hooks `project.removing` antes da remocao.
+- Remove worktrees com `git worktree remove`.
+- Atualiza `.workspace/config.json` removendo os projetos apagados.
+- Executa hooks `project.removed` apos remocoes bem-sucedidas.
+
+## `codegrove remove [workspace]`
+
+Remove um workspace inteiro com seguranca.
+
+Exemplos:
+
+```sh
+codegrove remove
+codegrove remove task_123
+codegrove rm task_123
+codegrove remove task_123 --yes
+```
+
+Flags principais:
+
+- `--yes`: pula a confirmacao principal somente depois das checagens de seguranca passarem.
+- `--json`: imprime resultado em JSON.
+
+Comportamento:
+
+- Resolve o workspace informado ou seleciona um workspace interativamente.
+- Valida que o workspace esta dentro de `workspacesRoot` e, por padrao, que e filho direto.
+- Recusa remover workspace que seja symlink.
+- Encontra projetos Git filhos diretos do workspace.
+- Bloqueia linked worktrees sujos quando `safety.blockRemoveWithDirtyProjects=true`.
+- Trata clones Git normais e conteudo nao-Git como conteudo restante.
+- Executa hook `workspace.removing` antes da remocao.
+- Remove linked worktrees com `git worktree remove`.
+- Remove metadata `.workspace`.
+- Se sobrar conteudo nao-worktree, exige confirmacao separada quando `safety.confirmLeftoverDeletion=true`.
+- Executa hook `workspace.removed` somente quando o diretorio do workspace for removido.
+
+## `codegrove info [workspace]`
+
+Mostra metadata do workspace e status dos projetos filhos diretos.
+
+Exemplos:
+
+```sh
+codegrove info
+codegrove info task_123
+codegrove info task_123 --json
+```
+
+Flags principais:
+
+- `--json`: imprime resultado em JSON.
+
+Comportamento:
+
+- Resolve o workspace informado ou seleciona um workspace interativamente.
+- Le `.workspace/config.json` quando existir.
+- Lista projetos Git filhos diretos, indicando se sao linked worktrees e se estao sujos.
+- Lista conteudo restante que nao e linked worktree.
+
 ## `codegrove hook run <event> [workspace]`
 
 Executa hooks configurados manualmente.
@@ -192,6 +278,5 @@ Flags principais:
 
 ## Comandos Planejados
 
-- `codegrove remove-project [workspace]`
-- `codegrove remove [workspace]`
-- `codegrove info [workspace]`
+- `codegrove remove-project` com suporte explicito a `--force`, se aprovado futuramente.
+- Fallback interativo built-in sem `fzf`.

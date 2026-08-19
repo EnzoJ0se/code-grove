@@ -64,6 +64,10 @@ func (c Client) AddWorktreeNewBranch(ctx context.Context, repo string, destinati
 	return c.runner().Run(ctx, repo, "git", "worktree", "add", "-b", branch, destination, baseRef)
 }
 
+func (c Client) RemoveWorktree(ctx context.Context, repo string, path string) error {
+	return c.runner().Run(ctx, repo, "git", "worktree", "remove", path)
+}
+
 func (c Client) CommonDir(ctx context.Context, dir string) (string, error) {
 	out, err := c.runner().Output(ctx, dir, "git", "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {

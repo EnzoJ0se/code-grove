@@ -3,6 +3,7 @@ package workspace
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -123,6 +124,9 @@ func TestExecuteCreatePlanDoesNotOverwriteMetadata(t *testing.T) {
 type fakeRunner struct {
 	localBranches  map[string]bool
 	remoteBranches map[string]bool
+	worktrees      map[string]bool
+	dirty          map[string]bool
+	commonDirs     map[string]string
 	commands       [][]string
 }
 
@@ -143,9 +147,39 @@ func (f *fakeRunner) Run(ctx context.Context, dir string, name string, args ...s
 		return errors.New("remote branch not found")
 	}
 	f.commands = append(f.commands, append([]string{name}, args...))
+	if name == "git" && len(args) == 3 && args[0] == "worktree" && args[1] == "remove" {
+		return os.RemoveAll(args[2])
+	}
 	return nil
 }
 
 func (f *fakeRunner) Output(ctx context.Context, dir string, name string, args ...string) ([]byte, error) {
+	if name == "git" && len(args) == 2 && args[0] == "status" && args[1] == "--porcelain" {
+		if f.dirty[dir] {
+			return []byte(" M file.go"), nil
+		}
+		return []byte(""), nil
+	}
+	if name == "git" && len(args) == 2 && args[0] == "rev-parse" && args[1] == "--is-inside-work-tree" {
+		if f.worktrees[dir] {
+			return []byte("true"), nil
+		}
+		return nil, errors.New("not a worktree")
+	}
+	if name == "git" && len(args) == 2 && args[0] == "rev-parse" && args[1] == "--path-format=absolute" {
+		return nil, errors.New("not implemented")
+	}
+	if name == "git" && len(args) == 2 && args[0] == "rev-parse" && args[1] == "--git-common-dir" {
+		if commonDir := f.commonDirs[dir]; commonDir != "" {
+			return []byte(commonDir), nil
+		}
+		return nil, errors.New("common dir not found")
+	}
+	if name == "git" && len(args) == 3 && args[0] == "rev-parse" && args[1] == "--path-format=absolute" && args[2] == "--git-common-dir" {
+		if commonDir := f.commonDirs[dir]; commonDir != "" {
+			return []byte(commonDir), nil
+		}
+		return nil, errors.New("common dir not found")
+	}
 	return nil, errors.New("not implemented")
 }

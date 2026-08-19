@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 
@@ -40,23 +39,13 @@ func NewRootCommand() *cobra.Command {
 	cmd.AddCommand(newOpenCommand(state))
 	cmd.AddCommand(newEditCommand(state))
 	cmd.AddCommand(newAddCommand(state))
-	cmd.AddCommand(newPlannedCommand("remove-project", "Remove projects from a workspace", "codegrove remove-project is planned but not implemented yet"))
+	cmd.AddCommand(newRemoveProjectCommand(state))
 	cmd.AddCommand(newBootstrapCommand(state))
-	cmd.AddCommand(newPlannedCommand("remove", "Remove a workspace", "codegrove remove is planned but not implemented yet"))
-	cmd.AddCommand(newPlannedCommand("info", "Show workspace info", "codegrove info is planned but not implemented yet"))
+	cmd.AddCommand(newRemoveCommand(state))
+	cmd.AddCommand(newInfoCommand(state))
 	cmd.AddCommand(newMenuCommand(state))
 	cmd.AddCommand(newHookCommand(state))
 	return cmd
-}
-
-func newPlannedCommand(use string, short string, message string) *cobra.Command {
-	return &cobra.Command{
-		Use:   use,
-		Short: short,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return errors.New(message)
-		},
-	}
 }
 
 func newInitCommand(state *appState) *cobra.Command {
@@ -316,6 +305,8 @@ func runMenu(ctx context.Context, state *appState) error {
 		return nil
 	}
 	switch option.Value {
+	case "create":
+		return runCreate(ctx, state, cfg, prompter, "", createOptions{})
 	case "open":
 		ws, err := selectWorkspace(ctx, cfg, prompter)
 		if err != nil {
@@ -348,6 +339,12 @@ func runMenu(ctx context.Context, state *appState) error {
 			return err
 		}
 		return runBootstrap(ctx, state, cfg, ws, bootstrapOptions{})
+	case "remove":
+		ws, err := selectWorkspace(ctx, cfg, prompter)
+		if err != nil {
+			return err
+		}
+		return runRemove(ctx, state, cfg, prompter, ws, removeOptions{})
 	default:
 		return fmt.Errorf("%s is planned but not implemented yet", option.Label)
 	}
