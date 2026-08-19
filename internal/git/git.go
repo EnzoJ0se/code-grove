@@ -1,0 +1,71 @@
+package git
+
+import (
+	"context"
+	"strings"
+
+	"github.com/enzojose/code-grove/internal/run"
+)
+
+type Client struct {
+	Runner run.Runner
+}
+
+func (c Client) IsWorkTree(ctx context.Context, dir string) bool {
+	out, err := c.runner().Output(ctx, dir, "git", "rev-parse", "--is-inside-work-tree")
+	return err == nil && strings.TrimSpace(string(out)) == "true"
+}
+
+func (c Client) IsDirty(ctx context.Context, dir string) (bool, error) {
+	out, err := c.runner().Output(ctx, dir, "git", "status", "--porcelain")
+	if err != nil {
+		return false, err
+	}
+	return strings.TrimSpace(string(out)) != "", nil
+}
+
+func (c Client) BranchExists(ctx context.Context, repo string, branch string) bool {
+	return c.runner().Run(ctx, repo, "git", "show-ref", "--verify", "--quiet", "refs/heads/"+branch) == nil
+}
+
+func (c Client) RemoteBranchExists(ctx context.Context, repo string, remote string, branch string) bool {
+	return c.runner().Run(ctx, repo, "git", "ls-remote", "--exit-code", "--heads", remote, branch) == nil
+}
+
+func (c Client) BaseBranchExists(ctx context.Context, repo string, remote string, branch string) bool {
+	return c.BranchExists(ctx, repo, branch) || c.RemoteBranchExists(ctx, repo, remote, branch)
+}
+
+func (c Client) DetectBaseBranch(ctx context.Context, repo string, remote string, priority []string) string {
+	for _, branch := range priority {
+		if c.BaseBranchExists(ctx, repo, remote, branch) {
+			return branch
+		}
+	}
+	return ""
+}
+
+func (c Client) BaseRef(ctx context.Context, repo string, remote string, branch string) string {
+	if c.BranchExists(ctx, repo, branch) {
+		return branch
+	}
+	if c.RemoteBranchExists(ctx, repo, remote, branch) {
+		return remote + "/" + branch
+	}
+	return branch
+}
+
+func (c Client) AddWorktree(ctx context.Context, repo string, destination string, branch string) error {
+	return c.runner().Run(ctx, repo, "git", "worktree", "add", destination, branch)
+}
+
+func (c Client) AddWorktreeNewBranch(ctx context.Context, repo string, destination string, branch string, baseRef string) error {
+	return c.runner().Run(ctx, repo, "git", "worktree", "add", "-b", branch, destination, baseRef)
+}
+
+func (c Client) runner() run.Runner {
+	if c.Runner == nil {
+		return run.ExecRunner{}
+	}
+	return c.Runner
+}

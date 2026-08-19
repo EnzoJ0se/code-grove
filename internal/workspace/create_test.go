@@ -1,0 +1,151 @@
+package workspace
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"github.com/enzojose/code-grove/internal/config"
+	"github.com/enzojose/code-grove/internal/discovery"
+	gitclient "github.com/enzojose/code-grove/internal/git"
+	"github.com/enzojose/code-grove/internal/metadata"
+)
+
+func TestSanitizeNameReplacesSlash(t *testing.T) {
+	got := SanitizeName("Task/ABC 123")
+	if got != "task-abc-123" {
+		t.Fatalf("SanitizeName() = %q", got)
+	}
+}
+
+func TestBuildCreatePlan(t *testing.T) {
+	cfg := config.Defaults()
+	cfg.WorkspacesRoot = t.TempDir()
+	runner := &fakeRunner{localBranches: map[string]bool{
+		"/repo/backend:main": true,
+	}}
+	plan, err := BuildCreatePlan(context.Background(), cfg, gitclient.Client{Runner: runner}, "Task/123", []discovery.Project{{
+		Name: "backend",
+		Path: "/repo/backend",
+	}}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.WorkspaceName != "task-123" {
+		t.Fatalf("unexpected workspace name: %s", plan.WorkspaceName)
+	}
+	if len(plan.Items) != 1 {
+		t.Fatalf("expected one item, got %d", len(plan.Items))
+	}
+	item := plan.Items[0]
+	if item.Action != CreateBranchAction || item.BaseBranch != "main" || item.WorkBranch != "task-123" {
+		t.Fatalf("unexpected plan item: %#v", item)
+	}
+}
+
+func TestExecuteCreatePlanWritesMetadata(t *testing.T) {
+	cfg := config.Defaults()
+	cfg.WorkspacesRoot = t.TempDir()
+	runner := &fakeRunner{localBranches: map[string]bool{
+		"/repo/backend:main": true,
+	}}
+	plan := CreatePlan{
+		WorkspaceName: "task-123",
+		WorkspacePath: filepath.Join(cfg.WorkspacesRoot, "task-123"),
+		WorkBranch:    "task-123",
+		Items: []CreatePlanItem{{
+			Project:     discovery.Project{Name: "backend", Path: "/repo/backend"},
+			BaseBranch:  "main",
+			WorkBranch:  "task-123",
+			Action:      CreateBranchAction,
+			Destination: filepath.Join(cfg.WorkspacesRoot, "task-123", "backend"),
+		}},
+	}
+	result := ExecuteCreatePlan(context.Background(), cfg, gitclient.Client{Runner: runner}, plan)
+	if result.Created != 1 || result.Failed != 0 || result.Skipped != 0 {
+		t.Fatalf("unexpected result: %#v", result)
+	}
+	wantAdd := []string{"git", "worktree", "add", "-b", "task-123", filepath.Join(cfg.WorkspacesRoot, "task-123", "backend"), "main"}
+	if !reflect.DeepEqual(runner.commands[0], wantAdd) {
+		t.Fatalf("unexpected command: %#v", runner.commands[0])
+	}
+	meta, ok, err := metadata.Read(plan.WorkspacePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ok {
+		t.Fatal("metadata not written")
+	}
+	if meta.WorkspaceName != "task-123" || len(meta.Projects) != 1 || meta.Projects[0].Name != "backend" {
+		t.Fatalf("unexpected metadata: %#v", meta)
+	}
+}
+
+func TestExecuteCreatePlanDoesNotOverwriteMetadata(t *testing.T) {
+	cfg := config.Defaults()
+	cfg.WorkspacesRoot = t.TempDir()
+	workspacePath := filepath.Join(cfg.WorkspacesRoot, "task-123")
+	base := "develop"
+	original := metadata.Workspace{
+		Version:        1,
+		WorkspaceName:  "existing",
+		WorkBranch:     "existing",
+		BaseBranch:     &base,
+		BootstrapOnAdd: false,
+		CreatedAt:      "2026-08-18T12:00:00-0300",
+	}
+	if err := metadata.Write(workspacePath, original); err != nil {
+		t.Fatal(err)
+	}
+	plan := CreatePlan{
+		WorkspaceName: "task-123",
+		WorkspacePath: workspacePath,
+		WorkBranch:    "task-123",
+	}
+	result := ExecuteCreatePlan(context.Background(), cfg, gitclient.Client{Runner: &fakeRunner{}}, plan)
+	if result.Failed != 0 {
+		t.Fatalf("unexpected result: %#v", result)
+	}
+	got, ok, err := metadata.Read(workspacePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ok {
+		t.Fatal("metadata not found")
+	}
+	if got.WorkspaceName != original.WorkspaceName || got.WorkBranch != original.WorkBranch {
+		t.Fatalf("metadata was overwritten: %#v", got)
+	}
+}
+
+type fakeRunner struct {
+	localBranches  map[string]bool
+	remoteBranches map[string]bool
+	commands       [][]string
+}
+
+func (f *fakeRunner) Run(ctx context.Context, dir string, name string, args ...string) error {
+	if name == "git" && len(args) >= 4 && args[0] == "show-ref" {
+		branch := args[len(args)-1]
+		branch = branch[len("refs/heads/"):]
+		if f.localBranches[dir+":"+branch] {
+			return nil
+		}
+		return errors.New("branch not found")
+	}
+	if name == "git" && len(args) >= 5 && args[0] == "ls-remote" {
+		branch := args[len(args)-1]
+		if f.remoteBranches[dir+":"+branch] {
+			return nil
+		}
+		return errors.New("remote branch not found")
+	}
+	f.commands = append(f.commands, append([]string{name}, args...))
+	return nil
+}
+
+func (f *fakeRunner) Output(ctx context.Context, dir string, name string, args ...string) ([]byte, error) {
+	return nil, errors.New("not implemented")
+}
