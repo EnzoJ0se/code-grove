@@ -39,6 +39,10 @@ Antes de criar novos workspaces, esses repositorios podem estar desatualizados. 
 - Projetos limpos executam somente `git pull --ff-only --prune`.
 - O output humano mostra plano, confirmacao e resumo por projeto.
 - `--json` imprime o resultado estruturado sem output humano do CodeGrove.
+- `--json` exige `--project` para evitar selecao interativa e nao abre prompt de confirmacao.
+- Quando `interactive.enabled=false`, o comando exige `--project` e `--yes` para evitar prompts.
+- Falhas ao validar Git worktree sao reportadas como `failed`, enquanto paths que retornam `false` sao `skipped` como `not a Git worktree`.
+- Falhas de `git pull` preservam stderr/stdout util no detalhe do item quando disponivel.
 - Testes cobrem execucao limpa, skip por dirty worktree, falha de pull, registro do comando e presenca no menu principal.
 
 ## Escopo

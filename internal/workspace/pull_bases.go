@@ -56,7 +56,15 @@ func ExecutePullBasesPlan(ctx context.Context, git gitclient.Client, plan PullBa
 	result := PullBasesResult{Plan: plan, Items: make([]PullBasesResultItem, 0, len(plan.Items))}
 	for _, item := range plan.Items {
 		resultItem := PullBasesResultItem{Project: item.Project}
-		if !git.IsWorkTree(ctx, item.Project.Path) {
+		isWorkTree, err := git.CheckWorkTree(ctx, item.Project.Path)
+		if err != nil {
+			resultItem.Status = PullBasesStatusFailed
+			resultItem.Detail = err.Error()
+			result.Failed++
+			result.Items = append(result.Items, resultItem)
+			continue
+		}
+		if !isWorkTree {
 			resultItem.Status = PullBasesStatusSkipped
 			resultItem.Detail = "not a Git worktree"
 			result.Skipped++

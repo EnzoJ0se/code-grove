@@ -3,12 +3,14 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/enzojose/code-grove/internal/config"
+	"github.com/enzojose/code-grove/internal/interactive"
 )
 
 func TestMainMenuOptionsIncludePullBases(t *testing.T) {
@@ -66,6 +68,76 @@ func TestRunPullBasesReturnsFailureWhenPullFails(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "pull-bases finished with 1 failure") {
 		t.Fatalf("unexpected error: %v", err)
 	}
+}
+
+func TestRunPullBasesJSONDoesNotConfirm(t *testing.T) {
+	root := t.TempDir()
+	repo := filepath.Join(root, "projects", "backend")
+	if err := os.MkdirAll(filepath.Join(repo, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Defaults()
+	cfg.ProjectSearchRoots = []string{filepath.Join(root, "projects")}
+	runner := &appPullBasesRunner{worktrees: map[string]bool{repo: true}}
+	prompter := failingConfirmPrompter{}
+
+	if err := runPullBases(context.Background(), &appState{runner: runner}, cfg, prompter, pullBasesOptions{projectNames: []string{"backend"}, jsonOut: true}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRunPullBasesJSONRequiresProject(t *testing.T) {
+	err := runPullBases(context.Background(), &appState{runner: &appPullBasesRunner{}}, config.Defaults(), failingConfirmPrompter{}, pullBasesOptions{jsonOut: true})
+	if err == nil || !strings.Contains(err.Error(), "--json requires --project") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestRunPullBasesInteractiveDisabledRequiresProject(t *testing.T) {
+	cfg := config.Defaults()
+	cfg.Interactive.Enabled = false
+	err := runPullBases(context.Background(), &appState{runner: &appPullBasesRunner{}}, cfg, failingConfirmPrompter{}, pullBasesOptions{yes: true})
+	if err == nil || !strings.Contains(err.Error(), "interactive mode is disabled") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestRunPullBasesInteractiveDisabledRequiresYes(t *testing.T) {
+	root := t.TempDir()
+	repo := filepath.Join(root, "projects", "backend")
+	if err := os.MkdirAll(filepath.Join(repo, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Defaults()
+	cfg.Interactive.Enabled = false
+	cfg.ProjectSearchRoots = []string{filepath.Join(root, "projects")}
+	runner := &appPullBasesRunner{worktrees: map[string]bool{repo: true}}
+
+	err := runPullBases(context.Background(), &appState{runner: runner}, cfg, failingConfirmPrompter{}, pullBasesOptions{projectNames: []string{"backend"}})
+	if err == nil || !strings.Contains(err.Error(), "use --yes") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(runner.commands) != 0 {
+		t.Fatalf("pull should not run before confirmation: %#v", runner.commands)
+	}
+}
+
+type failingConfirmPrompter struct{}
+
+func (failingConfirmPrompter) Select(ctx context.Context, prompt string, options []interactive.Option) (interactive.Option, error) {
+	return interactive.Option{}, fmt.Errorf("select should not be called")
+}
+
+func (failingConfirmPrompter) MultiSelect(ctx context.Context, prompt string, options []interactive.Option) ([]interactive.Option, error) {
+	return nil, fmt.Errorf("multi-select should not be called")
+}
+
+func (failingConfirmPrompter) Input(prompt string) (string, error) {
+	return "", fmt.Errorf("input should not be called")
+}
+
+func (failingConfirmPrompter) Confirm(prompt string, defaultValue bool) (bool, error) {
+	return false, fmt.Errorf("confirm should not be called")
 }
 
 type appPullBasesRunner struct {

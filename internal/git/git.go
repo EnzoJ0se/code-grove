@@ -2,6 +2,7 @@ package git
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -13,8 +14,16 @@ type Client struct {
 }
 
 func (c Client) IsWorkTree(ctx context.Context, dir string) bool {
+	ok, err := c.CheckWorkTree(ctx, dir)
+	return err == nil && ok
+}
+
+func (c Client) CheckWorkTree(ctx context.Context, dir string) (bool, error) {
 	out, err := c.runner().Output(ctx, dir, "git", "rev-parse", "--is-inside-work-tree")
-	return err == nil && strings.TrimSpace(string(out)) == "true"
+	if err != nil {
+		return false, err
+	}
+	return strings.TrimSpace(string(out)) == "true", nil
 }
 
 func (c Client) IsDirty(ctx context.Context, dir string) (bool, error) {
@@ -69,8 +78,15 @@ func (c Client) RemoveWorktree(ctx context.Context, repo string, path string) er
 }
 
 func (c Client) PullFFOnlyPrune(ctx context.Context, repo string) error {
-	_, err := c.runner().Output(ctx, repo, "git", "pull", "--ff-only", "--prune")
-	return err
+	out, err := c.runner().Output(ctx, repo, "git", "pull", "--ff-only", "--prune")
+	if err == nil {
+		return nil
+	}
+	message := strings.TrimSpace(string(out))
+	if message == "" {
+		return err
+	}
+	return fmt.Errorf("%s: %w", message, err)
 }
 
 func (c Client) CommonDir(ctx context.Context, dir string) (string, error) {

@@ -26,6 +26,6 @@ func (ExecRunner) Run(ctx context.Context, dir string, name string, args ...stri
 func (ExecRunner) Output(ctx context.Context, dir string, name string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
-	out, err := cmd.Output()
+	out, err := cmd.CombinedOutput()
 	return bytes.TrimSpace(out), err
 }

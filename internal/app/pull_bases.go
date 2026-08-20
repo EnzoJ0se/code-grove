@@ -42,6 +42,14 @@ type pullBasesOptions struct {
 }
 
 func runPullBases(ctx context.Context, state *appState, cfg config.Config, prompter interactive.Prompter, options pullBasesOptions) error {
+	if len(options.projectNames) == 0 {
+		if options.jsonOut {
+			return fmt.Errorf("--json requires --project <name> for pull-bases")
+		}
+		if !cfg.Interactive.Enabled {
+			return fmt.Errorf("interactive mode is disabled; use --project <name>")
+		}
+	}
 	projects, err := selectPullBaseProjects(ctx, cfg, prompter, options.projectNames)
 	if err != nil {
 		if handleInteractiveCancel(err) {
@@ -52,12 +60,15 @@ func runPullBases(ctx context.Context, state *appState, cfg config.Config, promp
 	if len(projects) == 0 {
 		return fmt.Errorf("no projects selected; select at least one project or use --project <name>")
 	}
+	if !options.yes && !options.jsonOut && !cfg.Interactive.Enabled {
+		return fmt.Errorf("interactive mode is disabled; use --yes")
+	}
 
 	plan := workspace.BuildPullBasesPlan(projects)
 	if !options.jsonOut {
 		printPullBasesPlan(plan)
 	}
-	if !options.yes {
+	if !options.yes && !options.jsonOut {
 		confirmed, err := prompter.Confirm(fmt.Sprintf("Pull %d base project(s)?", len(plan.Items)), false)
 		if err != nil {
 			return err

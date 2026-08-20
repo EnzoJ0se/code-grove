@@ -56,12 +56,14 @@ Flags principais:
 
 - `--project <name>`: atualiza projeto por nome sem selecao interativa. Pode repetir.
 - `--yes`: pula confirmacao.
-- `--json`: imprime resultado em JSON.
+- `--json`: imprime resultado em JSON. Deve ser usado com `--project` para evitar selecao interativa.
 
 Comportamento:
 
 - Descobre projetos nos search roots configurados.
 - Usa o selector configurado para selecao quando `--project` nao e informado.
+- Recusa selecao interativa quando `--json` e usado sem `--project`.
+- Quando `interactive.enabled=false`, exige `--project` e `--yes` para evitar prompts.
 - Atua no diretorio do projeto-base descoberto, nao em workspaces existentes.
 - Nao escolhe branch e nao troca branch; atualiza apenas a branch atualmente checked out no projeto-base.
 - Antes do pull, valida que o path e um Git worktree e que `git status --porcelain` esta limpo.
