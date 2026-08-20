@@ -68,6 +68,11 @@ func (c Client) RemoveWorktree(ctx context.Context, repo string, path string) er
 	return c.runner().Run(ctx, repo, "git", "worktree", "remove", path)
 }
 
+func (c Client) PullFFOnlyPrune(ctx context.Context, repo string) error {
+	_, err := c.runner().Output(ctx, repo, "git", "pull", "--ff-only", "--prune")
+	return err
+}
+
 func (c Client) CommonDir(ctx context.Context, dir string) (string, error) {
 	out, err := c.runner().Output(ctx, dir, "git", "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {

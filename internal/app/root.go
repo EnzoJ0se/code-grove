@@ -39,6 +39,7 @@ func NewRootCommand() *cobra.Command {
 	cmd.AddCommand(newOpenCommand(state))
 	cmd.AddCommand(newEditCommand(state))
 	cmd.AddCommand(newAddCommand(state))
+	cmd.AddCommand(newPullBasesCommand(state))
 	cmd.AddCommand(newRemoveProjectCommand(state))
 	cmd.AddCommand(newBootstrapCommand(state))
 	cmd.AddCommand(newRemoveCommand(state))
@@ -295,15 +296,7 @@ func runMenu(ctx context.Context, state *appState) error {
 	if err != nil {
 		return err
 	}
-	option, err := prompter.Select(ctx, "CodeGrove", []interactive.Option{
-		{Label: "Open workspace", Value: "open"},
-		{Label: "Create workspace", Value: "create"},
-		{Label: "Edit workspace", Value: "edit"},
-		{Label: "Bootstrap workspace", Value: "bootstrap"},
-		{Label: "Remove workspace", Value: "remove"},
-		{Label: "List workspaces", Value: "list"},
-		{Label: "Exit", Value: "exit"},
-	})
+	option, err := prompter.Select(ctx, "CodeGrove", mainMenuOptions())
 	if err != nil {
 		if handleInteractiveCancel(err) {
 			return nil
@@ -316,6 +309,8 @@ func runMenu(ctx context.Context, state *appState) error {
 	switch option.Value {
 	case "create":
 		return runCreate(ctx, state, cfg, prompter, "", createOptions{})
+	case "pull-bases":
+		return runPullBases(ctx, state, cfg, prompter, pullBasesOptions{})
 	case "open":
 		ws, err := selectWorkspace(ctx, cfg, prompter)
 		if err != nil {
@@ -366,6 +361,19 @@ func runMenu(ctx context.Context, state *appState) error {
 		return runRemove(ctx, state, cfg, prompter, ws, removeOptions{})
 	default:
 		return fmt.Errorf("%s is planned but not implemented yet", option.Label)
+	}
+}
+
+func mainMenuOptions() []interactive.Option {
+	return []interactive.Option{
+		{Label: "Open workspace", Value: "open"},
+		{Label: "Create workspace", Value: "create"},
+		{Label: "Pull base projects", Value: "pull-bases"},
+		{Label: "Edit workspace", Value: "edit"},
+		{Label: "Bootstrap workspace", Value: "bootstrap"},
+		{Label: "Remove workspace", Value: "remove"},
+		{Label: "List workspaces", Value: "list"},
+		{Label: "Exit", Value: "exit"},
 	}
 }
 

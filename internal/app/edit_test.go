@@ -26,8 +26,10 @@ func TestRunEditRemoveProjectDelegates(t *testing.T) {
 }
 
 type fakePrompter struct {
-	selectValue string
-	inputValue  string
+	selectValue  string
+	inputValue   string
+	multiValues  []string
+	confirmValue bool
 }
 
 func (f fakePrompter) Select(ctx context.Context, prompt string, options []interactive.Option) (interactive.Option, error) {
@@ -40,7 +42,16 @@ func (f fakePrompter) Select(ctx context.Context, prompt string, options []inter
 }
 
 func (f fakePrompter) MultiSelect(ctx context.Context, prompt string, options []interactive.Option) ([]interactive.Option, error) {
-	return nil, nil
+	selected := make([]interactive.Option, 0, len(f.multiValues))
+	for _, value := range f.multiValues {
+		for _, option := range options {
+			if option.Value == value {
+				selected = append(selected, option)
+				break
+			}
+		}
+	}
+	return selected, nil
 }
 
 func (f fakePrompter) Input(prompt string) (string, error) {
@@ -48,5 +59,8 @@ func (f fakePrompter) Input(prompt string) (string, error) {
 }
 
 func (f fakePrompter) Confirm(prompt string, defaultValue bool) (bool, error) {
+	if f.confirmValue {
+		return true, nil
+	}
 	return defaultValue, nil
 }

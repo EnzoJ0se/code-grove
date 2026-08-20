@@ -4,6 +4,8 @@
 
 Sem argumentos, abre o menu interativo.
 
+O menu inclui a opcao `Pull base projects`, que reutiliza o fluxo de `codegrove pull-bases` sem exigir workspace selecionado.
+
 O selector padrao e `fzf`. Quando `fzf` nao esta disponivel, o menu usa o fallback built-in numerado. Tambem e possivel forcar esse fallback com `interactive.selector: builtin`.
 
 Quando um comando recebe `[workspace]`, o valor precisa resolver para um filho direto de `workspacesRoot`. Paths absolutos sao aceitos apenas quando apontam para um workspace direto dentro desse root. Workspaces symlink sao recusados.
@@ -36,6 +38,38 @@ Alias planejado: `ls`.
 ## `codegrove discover`
 
 Lista repositorios Git encontrados em `projectSearchRoots`.
+
+## `codegrove pull-bases`
+
+Atualiza projetos-base selecionados com `git pull --ff-only --prune`.
+
+Exemplos:
+
+```sh
+codegrove pull-bases
+codegrove pull-bases --project backend
+codegrove pull-bases --project backend --project frontend --yes
+codegrove pull-bases --project backend --json --yes
+```
+
+Flags principais:
+
+- `--project <name>`: atualiza projeto por nome sem selecao interativa. Pode repetir.
+- `--yes`: pula confirmacao.
+- `--json`: imprime resultado em JSON.
+
+Comportamento:
+
+- Descobre projetos nos search roots configurados.
+- Usa o selector configurado para selecao quando `--project` nao e informado.
+- Atua no diretorio do projeto-base descoberto, nao em workspaces existentes.
+- Nao escolhe branch e nao troca branch; atualiza apenas a branch atualmente checked out no projeto-base.
+- Antes do pull, valida que o path e um Git worktree e que `git status --porcelain` esta limpo.
+- Projetos sujos sao pulados com status `skipped`.
+- Executa somente `git pull --ff-only --prune`.
+- Nao executa merge, rebase, stash, autostash ou force update.
+- Continua processando os demais projetos quando um pull falha, mas retorna erro ao final se houver failures.
+- Monta e exibe um plano antes de executar.
 
 ## `codegrove create [name]`
 
