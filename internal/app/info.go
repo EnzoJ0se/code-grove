@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/enzojose/code-grove/internal/config"
 	gitclient "github.com/enzojose/code-grove/internal/git"
@@ -27,6 +26,9 @@ func newInfoCommand(state *appState) *cobra.Command {
 			}
 			ws, err := resolveWorkspaceArg(cmd.Context(), cfg, args)
 			if err != nil {
+				if handleInteractiveCancel(err) {
+					return nil
+				}
 				return err
 			}
 			return runInfo(cmd.Context(), state, ws, options)
@@ -49,26 +51,32 @@ func runInfo(ctx context.Context, state *appState, ws workspace.Workspace, optio
 }
 
 func printInfo(info workspace.WorkspaceInfo) {
-	fmt.Printf("Workspace: %s\n", info.Workspace.Name)
-	fmt.Printf("Path: %s\n", info.Workspace.Path)
-	fmt.Printf("Metadata: %t\n", info.MetadataExists)
+	printTitle("Workspace")
+	printKeyValue("Name", info.Workspace.Name)
+	printKeyValue("Path", info.Workspace.Path)
+	printKeyValue("Metadata", yesNo(info.MetadataExists))
 	if info.MetadataExists {
-		fmt.Printf("Work branch: %s\n", info.Metadata.WorkBranch)
+		printKeyValue("Work branch", info.Metadata.WorkBranch)
 		if info.Metadata.BaseBranch != nil {
-			fmt.Printf("Base branch: %s\n", *info.Metadata.BaseBranch)
+			printKeyValue("Base branch", *info.Metadata.BaseBranch)
 		}
-		fmt.Printf("Bootstrap on add: %t\n", info.Metadata.BootstrapOnAdd)
+		printKeyValue("Bootstrap on add", yesNo(info.Metadata.BootstrapOnAdd))
 	}
-	fmt.Println("\nProjects:")
-	fmt.Printf("%-24s %-8s %-8s %-22s %s\n", "NAME", "LINKED", "DIRTY", "WORK_BRANCH", "PATH")
-	fmt.Printf("%-24s %-8s %-8s %-22s %s\n", "----", "------", "-----", "-----------", "----")
-	for _, project := range info.Projects {
-		fmt.Printf("%-24s %-8t %-8t %-22s %s\n", project.Name, project.IsLinkedWorktree, project.Dirty, project.WorkBranch, project.Path)
-	}
-	if len(info.Leftovers) > 0 {
-		fmt.Println("\nNon-worktree content:")
-		for _, path := range info.Leftovers {
-			fmt.Printf("- %s\n", path)
+	printSection("Projects")
+	if len(info.Projects) == 0 {
+		printKeyValue("Status", "no projects found")
+	} else {
+		rows := make([][]string, 0, len(info.Projects))
+		for _, project := range info.Projects {
+			rows = append(rows, []string{project.Name, yesNo(project.IsLinkedWorktree), yesNo(project.Dirty), project.WorkBranch, project.Path})
 		}
+		printTable([]tableColumn{{Header: "NAME", Width: 24}, {Header: "LINKED", Width: 8}, {Header: "DIRTY", Width: 8}, {Header: "WORK_BRANCH", Width: 22}, {Header: "PATH"}}, rows)
+	}
+	if len(info.Leftovers) == 0 {
+		return
+	}
+	printSection("Non-worktree Content")
+	for _, path := range info.Leftovers {
+		printKeyValue("Path", path)
 	}
 }

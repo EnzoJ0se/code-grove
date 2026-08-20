@@ -3,6 +3,7 @@ package interactive
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -15,6 +16,8 @@ type Option struct {
 	Label string
 	Value string
 }
+
+var ErrCancelled = errors.New("cancelled")
 
 type Prompter interface {
 	Select(ctx context.Context, prompt string, options []Option) (Option, error)
@@ -64,7 +67,10 @@ func (FZFPrompter) Select(ctx context.Context, prompt string, options []Option) 
 		return Option{}, err
 	}
 	if err := cmd.Wait(); err != nil {
-		return Option{}, err
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return Option{}, ctxErr
+		}
+		return Option{}, ErrCancelled
 	}
 	index, err := fzfSelectionIndex(out.String(), len(options))
 	if err != nil {
@@ -98,7 +104,10 @@ func (FZFPrompter) MultiSelect(ctx context.Context, prompt string, options []Opt
 		return nil, err
 	}
 	if err := cmd.Wait(); err != nil {
-		return nil, err
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, ctxErr
+		}
+		return nil, ErrCancelled
 	}
 	selected, err := fzfSelectionIndexes(out.String(), len(options))
 	if err != nil {
@@ -210,27 +219,37 @@ func (p BuiltinPrompter) Select(ctx context.Context, prompt string, options []Op
 	if err := ctx.Err(); err != nil {
 		return Option{}, err
 	}
-	out := p.writer()
-	if _, err := fmt.Fprintf(out, "%s:\n", prompt); err != nil {
-		return Option{}, err
-	}
-	for i, option := range options {
-		if _, err := fmt.Fprintf(out, "%d. %s\n", i+1, option.Label); err != nil {
+	reader := bufio.NewReader(p.reader())
+	for {
+		out := p.writer()
+		if _, err := fmt.Fprintf(out, "%s:\n", prompt); err != nil {
 			return Option{}, err
 		}
+		for i, option := range options {
+			if _, err := fmt.Fprintf(out, "%d. %s\n", i+1, option.Label); err != nil {
+				return Option{}, err
+			}
+		}
+		if _, err := fmt.Fprint(out, "Choose number, or q to cancel: "); err != nil {
+			return Option{}, err
+		}
+		line, err := readLine(reader)
+		if err != nil {
+			return Option{}, err
+		}
+		line = strings.TrimSpace(strings.ToLower(line))
+		if line == "" || line == "q" || line == "quit" {
+			return Option{}, ErrCancelled
+		}
+		index, err := strconv.Atoi(line)
+		if err != nil || index < 1 || index > len(options) {
+			if _, err := fmt.Fprintln(out, "Invalid selection."); err != nil {
+				return Option{}, err
+			}
+			continue
+		}
+		return options[index-1], nil
 	}
-	if _, err := fmt.Fprint(out, "Choose number: "); err != nil {
-		return Option{}, err
-	}
-	line, err := p.readLine()
-	if err != nil {
-		return Option{}, err
-	}
-	index, err := strconv.Atoi(strings.TrimSpace(line))
-	if err != nil || index < 1 || index > len(options) {
-		return Option{}, fmt.Errorf("invalid selection")
-	}
-	return options[index-1], nil
 }
 
 func (p BuiltinPrompter) MultiSelect(ctx context.Context, prompt string, options []Option) ([]Option, error) {
@@ -240,41 +259,52 @@ func (p BuiltinPrompter) MultiSelect(ctx context.Context, prompt string, options
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	out := p.writer()
-	if _, err := fmt.Fprintf(out, "%s:\n", prompt); err != nil {
-		return nil, err
-	}
-	for i, option := range options {
-		if _, err := fmt.Fprintf(out, "%d. %s\n", i+1, option.Label); err != nil {
+	reader := bufio.NewReader(p.reader())
+	for {
+		out := p.writer()
+		if _, err := fmt.Fprintf(out, "%s:\n", prompt); err != nil {
 			return nil, err
 		}
-	}
-	if _, err := fmt.Fprint(out, "Choose numbers separated by comma: "); err != nil {
-		return nil, err
-	}
-	line, err := p.readLine()
-	if err != nil {
-		return nil, err
-	}
-	line = strings.TrimSpace(line)
-	if line == "" {
-		return nil, nil
-	}
-	selected := map[int]bool{}
-	fields := strings.FieldsFunc(line, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' })
-	result := make([]Option, 0, len(fields))
-	for _, field := range fields {
-		index, err := strconv.Atoi(strings.TrimSpace(field))
-		if err != nil || index < 1 || index > len(options) {
-			return nil, fmt.Errorf("invalid selection: %s", field)
+		for i, option := range options {
+			if _, err := fmt.Fprintf(out, "%d. %s\n", i+1, option.Label); err != nil {
+				return nil, err
+			}
 		}
-		if selected[index] {
+		if _, err := fmt.Fprint(out, "Choose numbers separated by comma, or q to cancel: "); err != nil {
+			return nil, err
+		}
+		line, err := readLine(reader)
+		if err != nil {
+			return nil, err
+		}
+		line = strings.TrimSpace(strings.ToLower(line))
+		if line == "" || line == "q" || line == "quit" {
+			return nil, ErrCancelled
+		}
+		selected := map[int]bool{}
+		fields := strings.FieldsFunc(line, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' })
+		result := make([]Option, 0, len(fields))
+		invalid := ""
+		for _, field := range fields {
+			index, err := strconv.Atoi(strings.TrimSpace(field))
+			if err != nil || index < 1 || index > len(options) {
+				invalid = field
+				break
+			}
+			if selected[index] {
+				continue
+			}
+			selected[index] = true
+			result = append(result, options[index-1])
+		}
+		if invalid != "" {
+			if _, err := fmt.Fprintf(out, "Invalid selection: %s\n", invalid); err != nil {
+				return nil, err
+			}
 			continue
 		}
-		selected[index] = true
-		result = append(result, options[index-1])
+		return result, nil
 	}
-	return result, nil
 }
 
 func (p BuiltinPrompter) Input(prompt string) (string, error) {
@@ -303,7 +333,10 @@ func (p BuiltinPrompter) writer() io.Writer {
 }
 
 func (p BuiltinPrompter) readLine() (string, error) {
-	reader := bufio.NewReader(p.reader())
+	return readLine(bufio.NewReader(p.reader()))
+}
+
+func readLine(reader *bufio.Reader) (string, error) {
 	value, err := reader.ReadString('\n')
 	if err != nil && err != io.EOF {
 		return "", err

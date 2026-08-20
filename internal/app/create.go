@@ -55,27 +55,52 @@ type createOptions struct {
 
 func runCreate(ctx context.Context, state *appState, cfg config.Config, prompter interactive.Prompter, workspaceName string, options createOptions) error {
 	var err error
+	inputWorkspaceName := workspaceName
 	if workspaceName == "" {
 		workspaceName, err = prompter.Input("Workspace name")
 		if err != nil {
 			return err
 		}
+		inputWorkspaceName = workspaceName
 	}
 	workspaceName = workspace.SanitizeName(workspaceName)
 	if workspaceName == "" {
 		return fmt.Errorf("invalid workspace name after sanitization")
 	}
+	if inputWorkspaceName != "" && inputWorkspaceName != workspaceName && !options.yes && !options.jsonOut {
+		printSection("Workspace Name")
+		printKeyValue("Input", inputWorkspaceName)
+		printKeyValue("Sanitized", workspaceName)
+		confirmed, err := prompter.Confirm("Use sanitized workspace name?", true)
+		if err != nil {
+			return err
+		}
+		if !confirmed {
+			printCancelled()
+			return nil
+		}
+	}
 
 	projects, err := selectCreateProjects(ctx, cfg, prompter, options.projectNames)
 	if err != nil {
+		if handleInteractiveCancel(err) {
+			return nil
+		}
 		return err
 	}
 	if len(projects) == 0 {
-		return fmt.Errorf("no projects selected")
+		return fmt.Errorf("no projects selected; select at least one project or use --project <name>")
+	}
+	baseOverride, err := resolveCreateBaseOverride(ctx, cfg, prompter, options.baseOverride, len(options.projectNames) == 0 && !options.jsonOut)
+	if err != nil {
+		if handleInteractiveCancel(err) {
+			return nil
+		}
+		return err
 	}
 
 	git := gitclient.Client{Runner: state.runner}
-	plan, err := workspace.BuildCreatePlan(ctx, cfg, git, workspaceName, projects, options.baseOverride)
+	plan, err := workspace.BuildCreatePlan(ctx, cfg, git, workspaceName, projects, baseOverride)
 	if err != nil {
 		return err
 	}
@@ -83,12 +108,12 @@ func runCreate(ctx context.Context, state *appState, cfg config.Config, prompter
 		printCreatePlan(plan)
 	}
 	if !options.yes {
-		confirmed, err := prompter.Confirm("Confirm workspace creation?", false)
+		confirmed, err := prompter.Confirm(fmt.Sprintf("Create workspace %q with %d project(s)?", plan.WorkspaceName, len(plan.Items)), false)
 		if err != nil {
 			return err
 		}
 		if !confirmed {
-			fmt.Println("Cancelled.")
+			printCancelled()
 			return nil
 		}
 	}
@@ -121,8 +146,10 @@ func runCreate(ctx context.Context, state *appState, cfg config.Config, prompter
 		for _, project := range result.CreatedProjects {
 			projectNames = append(projectNames, project.Name)
 		}
-		fmt.Println("\nBootstrapping created projects...")
-		if err := runBootstrap(ctx, state, cfg, workspace.Workspace{Name: plan.WorkspaceName, Path: plan.WorkspacePath}, bootstrapOptions{only: projectNames}); err != nil {
+		if !options.jsonOut {
+			printSection("Bootstrapping created projects")
+		}
+		if err := runBootstrap(ctx, state, cfg, workspace.Workspace{Name: plan.WorkspaceName, Path: plan.WorkspacePath}, bootstrapOptions{only: projectNames, quiet: options.jsonOut}); err != nil {
 			return err
 		}
 	}
@@ -138,10 +165,13 @@ func selectCreateProjects(ctx context.Context, cfg config.Config, prompter inter
 	if err != nil {
 		return nil, err
 	}
+	if len(projects) == 0 {
+		return nil, fmt.Errorf("no Git projects found; check projectSearchRoots in ~/.config/codegrove/config.yaml")
+	}
 	if len(names) == 0 {
 		options := make([]interactive.Option, 0, len(projects))
 		for _, project := range projects {
-			options = append(options, interactive.Option{Label: fmt.Sprintf("%s | %s", project.Name, project.Path), Value: project.Path})
+			options = append(options, interactive.Option{Label: projectOptionLabel(project.Name, project.Path), Value: project.Path})
 		}
 		selected, err := prompter.MultiSelect(ctx, "Select projects", options)
 		if err != nil {
@@ -177,27 +207,33 @@ func selectCreateProjects(ctx context.Context, cfg config.Config, prompter inter
 }
 
 func printCreatePlan(plan workspace.CreatePlan) {
-	fmt.Printf("\nExecution plan:\n")
-	fmt.Printf("Workspace: %s\n", plan.WorkspacePath)
-	fmt.Printf("%-24s %-10s %-22s %-18s %s\n", "PROJECT", "BASE", "WORK_BRANCH", "ACTION", "DESTINATION")
-	fmt.Printf("%-24s %-10s %-22s %-18s %s\n", "-------", "----", "-----------", "------", "-----------")
+	printTitle("Create Plan")
+	printSection("Workspace")
+	printKeyValue("Name", plan.WorkspaceName)
+	printKeyValue("Path", plan.WorkspacePath)
+	printSection("Projects")
+	rows := make([][]string, 0, len(plan.Items))
 	for _, item := range plan.Items {
 		base := item.BaseBranch
 		if base == "" {
 			base = "-"
 		}
-		fmt.Printf("%-24s %-10s %-22s %-18s %s\n", item.Project.Name, base, item.WorkBranch, item.Action, item.Destination)
+		rows = append(rows, []string{item.Project.Name, base, item.WorkBranch, string(item.Action), item.Destination})
 	}
+	printTable([]tableColumn{{Header: "PROJECT", Width: 24}, {Header: "BASE", Width: 10}, {Header: "WORK_BRANCH", Width: 22}, {Header: "ACTION", Width: 18}, {Header: "DESTINATION"}}, rows)
 }
 
 func printCreateResult(result workspace.CreateResult) {
-	fmt.Printf("\nDone.\n")
-	fmt.Printf("Workspace: %s\n", result.Plan.WorkspacePath)
-	fmt.Printf("Created: %d\n", result.Created)
-	fmt.Printf("Skipped: %d\n", result.Skipped)
-	fmt.Printf("Failed:  %d\n", result.Failed)
+	printTitle("Create Complete")
+	printKeyValue("Workspace", result.Plan.WorkspacePath)
+	printKeyValue("Created", result.Created)
+	printKeyValue("Skipped", result.Skipped)
+	printKeyValue("Failed", result.Failed)
+	if len(result.Errors) > 0 {
+		printSection("Errors")
+	}
 	for _, message := range result.Errors {
-		fmt.Printf("Error: %s\n", message)
+		fmt.Printf("- %s\n", message)
 	}
 }
 

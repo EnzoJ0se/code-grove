@@ -139,13 +139,13 @@ func newListCommand(state *appState) *cobra.Command {
 			if jsonOut {
 				return printJSON(items)
 			}
-			for _, item := range items {
-				if pathOnly {
+			if pathOnly {
+				for _, item := range items {
 					fmt.Println(item.Path)
-				} else {
-					fmt.Printf("%s\t%s\n", item.Name, item.Path)
 				}
+				return nil
 			}
+			printWorkspaceList(items)
 			return nil
 		},
 	}
@@ -212,6 +212,9 @@ func newOpenCommand(state *appState) *cobra.Command {
 			}
 			ws, err := resolveWorkspaceArg(cmd.Context(), cfg, args)
 			if err != nil {
+				if handleInteractiveCancel(err) {
+					return nil
+				}
 				return err
 			}
 			if printPath || noHooks || len(cfg.Hooks["workspace.opened"]) == 0 {
@@ -301,7 +304,13 @@ func runMenu(ctx context.Context, state *appState) error {
 		{Label: "List workspaces", Value: "list"},
 		{Label: "Exit", Value: "exit"},
 	})
-	if err != nil || option.Value == "exit" {
+	if err != nil {
+		if handleInteractiveCancel(err) {
+			return nil
+		}
+		return err
+	}
+	if option.Value == "exit" {
 		return nil
 	}
 	switch option.Value {
@@ -310,6 +319,9 @@ func runMenu(ctx context.Context, state *appState) error {
 	case "open":
 		ws, err := selectWorkspace(ctx, cfg, prompter)
 		if err != nil {
+			if handleInteractiveCancel(err) {
+				return nil
+			}
 			return err
 		}
 		if len(cfg.Hooks["workspace.opened"]) == 0 {
@@ -323,25 +335,32 @@ func runMenu(ctx context.Context, state *appState) error {
 		if err != nil {
 			return err
 		}
-		for _, item := range items {
-			fmt.Printf("%s\t%s\n", item.Name, item.Path)
-		}
+		printWorkspaceList(items)
 		return nil
 	case "edit":
 		ws, err := selectWorkspace(ctx, cfg, prompter)
 		if err != nil {
+			if handleInteractiveCancel(err) {
+				return nil
+			}
 			return err
 		}
 		return runEdit(ctx, state, cfg, prompter, ws, editOptions{})
 	case "bootstrap":
 		ws, err := selectWorkspace(ctx, cfg, prompter)
 		if err != nil {
+			if handleInteractiveCancel(err) {
+				return nil
+			}
 			return err
 		}
 		return runBootstrap(ctx, state, cfg, ws, bootstrapOptions{})
 	case "remove":
 		ws, err := selectWorkspace(ctx, cfg, prompter)
 		if err != nil {
+			if handleInteractiveCancel(err) {
+				return nil
+			}
 			return err
 		}
 		return runRemove(ctx, state, cfg, prompter, ws, removeOptions{})
@@ -373,9 +392,12 @@ func selectWorkspace(ctx context.Context, cfg config.Config, prompter interactiv
 	if err != nil {
 		return workspace.Workspace{}, err
 	}
+	if len(items) == 0 {
+		return workspace.Workspace{}, fmt.Errorf("no workspaces found; create one with: codegrove create <name>")
+	}
 	options := make([]interactive.Option, 0, len(items))
 	for _, item := range items {
-		options = append(options, interactive.Option{Label: item.Name, Value: item.Path})
+		options = append(options, interactive.Option{Label: workspaceOptionLabel(item), Value: item.Path})
 	}
 	option, err := prompter.Select(ctx, "Select workspace", options)
 	if err != nil {

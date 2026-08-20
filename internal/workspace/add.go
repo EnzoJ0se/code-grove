@@ -38,6 +38,19 @@ type AddPlan struct {
 	Items         []AddPlanItem `json:"items"`
 }
 
+type AddBaseBranchMode string
+
+const (
+	AddBaseBranchWorkspace  AddBaseBranchMode = "workspace"
+	AddBaseBranchAutoDetect AddBaseBranchMode = "auto-detect"
+	AddBaseBranchCustom     AddBaseBranchMode = "custom"
+)
+
+type AddPlanOptions struct {
+	BaseBranch string
+	Mode       AddBaseBranchMode
+}
+
 type AddResult struct {
 	Plan          AddPlan            `json:"plan"`
 	Created       int                `json:"created"`
@@ -47,6 +60,14 @@ type AddResult struct {
 }
 
 func BuildAddPlan(ctx context.Context, cfg config.Config, git gitclient.Client, ws Workspace, projects []discovery.Project, baseOverride string) (AddPlan, error) {
+	mode := AddBaseBranchWorkspace
+	if baseOverride != "" {
+		mode = AddBaseBranchCustom
+	}
+	return BuildAddPlanWithOptions(ctx, cfg, git, ws, projects, AddPlanOptions{BaseBranch: baseOverride, Mode: mode})
+}
+
+func BuildAddPlanWithOptions(ctx context.Context, cfg config.Config, git gitclient.Client, ws Workspace, projects []discovery.Project, options AddPlanOptions) (AddPlan, error) {
 	meta, exists, err := metadata.Read(ws.Path)
 	if err != nil {
 		return AddPlan{}, err
@@ -67,11 +88,11 @@ func BuildAddPlan(ctx context.Context, cfg config.Config, git gitclient.Client, 
 		Items:         make([]AddPlanItem, 0, len(projects)),
 	}
 	for _, project := range projects {
-		baseBranch := baseOverride
-		if baseBranch == "" {
+		baseBranch := options.BaseBranch
+		if baseBranch == "" && options.Mode == AddBaseBranchWorkspace {
 			baseBranch = preferredBase
 		}
-		if baseBranch == "" || !git.BaseBranchExists(ctx, project.Path, cfg.Git.RemoteName, baseBranch) {
+		if (baseBranch == "" || !git.BaseBranchExists(ctx, project.Path, cfg.Git.RemoteName, baseBranch)) && options.Mode != AddBaseBranchCustom {
 			baseBranch = git.DetectBaseBranch(ctx, project.Path, cfg.Git.RemoteName, cfg.Git.BaseBranchPriority)
 		}
 

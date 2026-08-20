@@ -20,13 +20,14 @@ func TestRunEditBack(t *testing.T) {
 
 func TestRunEditRemoveProjectDelegates(t *testing.T) {
 	err := runEdit(context.Background(), &appState{runner: run.ExecRunner{}}, config.Defaults(), fakePrompter{selectValue: "remove-project"}, workspace.Workspace{Name: "task", Path: t.TempDir()}, editOptions{})
-	if err == nil || !strings.Contains(err.Error(), "no projects selected") {
+	if err == nil || !strings.Contains(err.Error(), "no linked worktree projects found") {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
 
 type fakePrompter struct {
 	selectValue string
+	inputValue  string
 }
 
 func (f fakePrompter) Select(ctx context.Context, prompt string, options []interactive.Option) (interactive.Option, error) {
@@ -43,7 +44,7 @@ func (f fakePrompter) MultiSelect(ctx context.Context, prompt string, options []
 }
 
 func (f fakePrompter) Input(prompt string) (string, error) {
-	return "", nil
+	return f.inputValue, nil
 }
 
 func (f fakePrompter) Confirm(prompt string, defaultValue bool) (bool, error) {

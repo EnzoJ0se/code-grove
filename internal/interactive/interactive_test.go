@@ -3,6 +3,7 @@ package interactive
 import (
 	"bytes"
 	"context"
+	"errors"
 	"testing"
 )
 
@@ -25,6 +26,33 @@ func TestBuiltinPrompterMultiSelect(t *testing.T) {
 	}
 	if len(selected) != 2 || selected[0].Value != "1" || selected[1].Value != "3" {
 		t.Fatalf("unexpected selection: %#v", selected)
+	}
+}
+
+func TestBuiltinPrompterSelectRetriesInvalidInput(t *testing.T) {
+	prompter := BuiltinPrompter{In: bytes.NewBufferString("bad\n1\n"), Out: &bytes.Buffer{}}
+	selected, err := prompter.Select(context.Background(), "Select", []Option{{Label: "one", Value: "1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if selected.Value != "1" {
+		t.Fatalf("unexpected selection: %#v", selected)
+	}
+}
+
+func TestBuiltinPrompterSelectCancel(t *testing.T) {
+	prompter := BuiltinPrompter{In: bytes.NewBufferString("q\n"), Out: &bytes.Buffer{}}
+	_, err := prompter.Select(context.Background(), "Select", []Option{{Label: "one", Value: "1"}})
+	if !errors.Is(err, ErrCancelled) {
+		t.Fatalf("expected ErrCancelled, got %v", err)
+	}
+}
+
+func TestBuiltinPrompterMultiSelectCancel(t *testing.T) {
+	prompter := BuiltinPrompter{In: bytes.NewBufferString("\n"), Out: &bytes.Buffer{}}
+	_, err := prompter.MultiSelect(context.Background(), "Select", []Option{{Label: "one", Value: "1"}})
+	if !errors.Is(err, ErrCancelled) {
+		t.Fatalf("expected ErrCancelled, got %v", err)
 	}
 }
 

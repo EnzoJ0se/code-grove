@@ -61,6 +61,10 @@ Cada workspace usa:
 
 Esse path preserva compatibilidade com os scripts atuais.
 
+Quando possivel, a metadata registra a branch base comum do workspace em `baseBranch` e a branch base efetiva de cada projeto em `projects[].baseBranch`.
+
+No fluxo interativo de `codegrove add`, `baseBranch` do workspace pode ser reutilizada como preferencia para novos projetos, ignorada em favor de auto-deteccao por projeto ou substituida por uma branch informada pelo operador.
+
 ## Interatividade
 
 `interactive.selector` aceita:

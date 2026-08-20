@@ -28,6 +28,9 @@ func newEditCommand(state *appState) *cobra.Command {
 			}
 			ws, err := resolveWorkspaceArg(cmd.Context(), cfg, args)
 			if err != nil {
+				if handleInteractiveCancel(err) {
+					return nil
+				}
 				return err
 			}
 			prompter, err := prompterForConfig(cfg)
@@ -51,6 +54,9 @@ func runEdit(ctx context.Context, state *appState, cfg config.Config, prompter i
 		{Label: "Back", Value: "back"},
 	})
 	if err != nil || selected.Value == "back" {
+		if handleInteractiveCancel(err) {
+			return nil
+		}
 		return nil
 	}
 	switch selected.Value {

@@ -26,6 +26,9 @@ func newAddCommand(state *appState) *cobra.Command {
 			}
 			ws, err := resolveWorkspaceArg(cmd.Context(), cfg, args)
 			if err != nil {
+				if handleInteractiveCancel(err) {
+					return nil
+				}
 				return err
 			}
 			prompter, err := prompterForConfig(cfg)
@@ -56,20 +59,30 @@ func runAdd(ctx context.Context, state *appState, cfg config.Config, prompter in
 	if err != nil {
 		return err
 	}
-	if bootstrapOnAdd && !options.noBootstrap {
+	if bootstrapOnAdd && !options.noBootstrap && !options.jsonOut {
 		fmt.Println("Bootstrap will run after adding selected projects.")
 	}
 
 	projects, err := selectAddProjects(ctx, cfg, prompter, ws, options.projectNames)
 	if err != nil {
+		if handleInteractiveCancel(err) {
+			return nil
+		}
 		return err
 	}
 	if len(projects) == 0 {
-		return fmt.Errorf("no projects selected")
+		return fmt.Errorf("no projects selected; select at least one project or use --project <name>")
+	}
+	addPlanOptions, err := resolveAddPlanOptions(ctx, cfg, prompter, ws, options.baseOverride, len(options.projectNames) == 0 && !options.jsonOut)
+	if err != nil {
+		if handleInteractiveCancel(err) {
+			return nil
+		}
+		return err
 	}
 
 	git := gitclient.Client{Runner: state.runner}
-	plan, err := workspace.BuildAddPlan(ctx, cfg, git, ws, projects, options.baseOverride)
+	plan, err := workspace.BuildAddPlanWithOptions(ctx, cfg, git, ws, projects, addPlanOptions)
 	if err != nil {
 		return err
 	}
@@ -77,12 +90,12 @@ func runAdd(ctx context.Context, state *appState, cfg config.Config, prompter in
 		printAddPlan(plan)
 	}
 	if !options.yes {
-		confirmed, err := prompter.Confirm("Confirm add selected projects?", false)
+		confirmed, err := prompter.Confirm(fmt.Sprintf("Add %d project(s) to workspace %q?", len(plan.Items), plan.WorkspaceName), false)
 		if err != nil {
 			return err
 		}
 		if !confirmed {
-			fmt.Println("Cancelled.")
+			printCancelled()
 			return nil
 		}
 	}
@@ -123,8 +136,10 @@ func runAdd(ctx context.Context, state *appState, cfg config.Config, prompter in
 		for _, project := range result.AddedProjects {
 			projectNames = append(projectNames, project.Name)
 		}
-		fmt.Println("\nBootstrapping added projects...")
-		if err := runBootstrap(ctx, state, cfg, ws, bootstrapOptions{only: projectNames}); err != nil {
+		if !options.jsonOut {
+			printSection("Bootstrapping added projects")
+		}
+		if err := runBootstrap(ctx, state, cfg, ws, bootstrapOptions{only: projectNames, quiet: options.jsonOut}); err != nil {
 			return err
 		}
 	}
@@ -162,6 +177,9 @@ func selectAddProjects(ctx context.Context, cfg config.Config, prompter interact
 	if err != nil {
 		return nil, err
 	}
+	if len(projects) == 0 {
+		return nil, fmt.Errorf("no Git projects found; check projectSearchRoots in ~/.config/codegrove/config.yaml")
+	}
 	existing, err := workspace.ExistingProjectNames(ws.Path)
 	if err != nil {
 		return nil, err
@@ -172,7 +190,10 @@ func selectAddProjects(ctx context.Context, cfg config.Config, prompter interact
 			if existing[project.Name] {
 				continue
 			}
-			options = append(options, interactive.Option{Label: fmt.Sprintf("%s | %s", project.Name, project.Path), Value: project.Path})
+			options = append(options, interactive.Option{Label: projectOptionLabel(project.Name, project.Path), Value: project.Path})
+		}
+		if len(options) == 0 {
+			return nil, fmt.Errorf("no projects available to add; all discovered projects may already exist in this workspace")
 		}
 		selected, err := prompter.MultiSelect(ctx, "Select projects to add", options)
 		if err != nil {
@@ -208,24 +229,28 @@ func selectAddProjects(ctx context.Context, cfg config.Config, prompter interact
 }
 
 func printAddPlan(plan workspace.AddPlan) {
-	fmt.Printf("\nAdd plan for workspace '%s':\n", plan.WorkspaceName)
-	fmt.Printf("%-24s %-10s %-22s %-18s %s\n", "PROJECT", "BASE", "WORK_BRANCH", "ACTION", "DESTINATION")
-	fmt.Printf("%-24s %-10s %-22s %-18s %s\n", "-------", "----", "-----------", "------", "-----------")
+	printTitle("Add Plan")
+	printSection("Workspace")
+	printKeyValue("Name", plan.WorkspaceName)
+	printKeyValue("Path", plan.WorkspacePath)
+	printSection("Projects")
+	rows := make([][]string, 0, len(plan.Items))
 	for _, item := range plan.Items {
 		base := item.BaseBranch
 		if base == "" {
 			base = "-"
 		}
-		fmt.Printf("%-24s %-10s %-22s %-18s %s\n", item.Project.Name, base, item.WorkBranch, item.Action, item.Destination)
+		rows = append(rows, []string{item.Project.Name, base, item.WorkBranch, string(item.Action), item.Destination})
 	}
+	printTable([]tableColumn{{Header: "PROJECT", Width: 24}, {Header: "BASE", Width: 10}, {Header: "WORK_BRANCH", Width: 22}, {Header: "ACTION", Width: 18}, {Header: "DESTINATION"}}, rows)
 }
 
 func printAddResult(result workspace.AddResult) {
-	fmt.Printf("\nAdd complete.\n")
-	fmt.Printf("Workspace: %s\n", result.Plan.WorkspacePath)
-	fmt.Printf("Created: %d\n", result.Created)
-	fmt.Printf("Skipped: %d\n", result.Skipped)
-	fmt.Printf("Failed:  %d\n", result.Failed)
+	printTitle("Add Complete")
+	printKeyValue("Workspace", result.Plan.WorkspacePath)
+	printKeyValue("Created", result.Created)
+	printKeyValue("Skipped", result.Skipped)
+	printKeyValue("Failed", result.Failed)
 }
 
 func firstAddPlanBaseBranch(plan workspace.AddPlan) string {

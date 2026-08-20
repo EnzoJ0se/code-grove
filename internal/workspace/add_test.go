@@ -46,6 +46,40 @@ func TestBuildAddPlanUsesMetadataBranchAndBase(t *testing.T) {
 	}
 }
 
+func TestBuildAddPlanCanIgnoreMetadataBase(t *testing.T) {
+	cfg := config.Defaults()
+	cfg.WorkspacesRoot = t.TempDir()
+	workspacePath := filepath.Join(cfg.WorkspacesRoot, "task-123")
+	base := "develop"
+	if err := metadata.Write(workspacePath, metadata.Workspace{
+		Version:        1,
+		WorkspaceName:  "task-123",
+		WorkBranch:     "task-123-custom",
+		BaseBranch:     &base,
+		BootstrapOnAdd: false,
+		CreatedAt:      "2026-08-18T12:00:00-0300",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	runner := &fakeRunner{localBranches: map[string]bool{
+		"/repo/backend:main": true,
+	}}
+	plan, err := BuildAddPlanWithOptions(context.Background(), cfg, gitclient.Client{Runner: runner}, Workspace{Name: "task-123", Path: workspacePath}, []discovery.Project{{
+		Name: "backend",
+		Path: "/repo/backend",
+	}}, AddPlanOptions{Mode: AddBaseBranchAutoDetect})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Items) != 1 {
+		t.Fatalf("expected one item, got %d", len(plan.Items))
+	}
+	item := plan.Items[0]
+	if item.BaseBranch != "main" || item.WorkBranch != "task-123-custom" || item.Action != AddCreateBranchAction {
+		t.Fatalf("unexpected add plan item: %#v", item)
+	}
+}
+
 func TestExecuteAddPlanAppendsMetadata(t *testing.T) {
 	cfg := config.Defaults()
 	cfg.WorkspacesRoot = t.TempDir()

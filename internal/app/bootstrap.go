@@ -16,6 +16,7 @@ type bootstrapOptions struct {
 	only    []string
 	dryRun  bool
 	jsonOut bool
+	quiet   bool
 }
 
 func newBootstrapCommand(state *appState) *cobra.Command {
@@ -31,6 +32,9 @@ func newBootstrapCommand(state *appState) *cobra.Command {
 			}
 			ws, err := resolveWorkspaceArg(cmd.Context(), cfg, args)
 			if err != nil {
+				if handleInteractiveCancel(err) {
+					return nil
+				}
 				return err
 			}
 			return runBootstrap(cmd.Context(), state, cfg, ws, options)
@@ -52,7 +56,7 @@ func runBootstrap(ctx context.Context, state *appState, cfg config.Config, ws wo
 		if err := printJSON(result); err != nil {
 			return err
 		}
-	} else {
+	} else if !options.quiet {
 		printBootstrapResult(result)
 	}
 	if result.Failures > 0 {
@@ -78,23 +82,37 @@ func runBootstrap(ctx context.Context, state *appState, cfg config.Config, ws wo
 }
 
 func printBootstrapResult(result boot.Result) {
-	fmt.Printf("\nBootstrap complete.\n")
-	fmt.Printf("Workspace: %s\n", result.WorkspacePath)
+	printTitle("Bootstrap Complete")
+	printKeyValue("Workspace", result.WorkspacePath)
 	for _, project := range result.Projects {
-		fmt.Printf("\nProject: %s\n", project.Project.Name)
+		printSection("Project: " + project.Project.Name)
 		for _, copyAction := range project.Copies {
-			fmt.Printf("copy-%s: %s -> %s\n", copyAction.Status, copyAction.From, copyAction.To)
+			fmt.Printf("[%s] copy: %s -> %s\n", statusLabel(copyAction.Status), copyAction.From, copyAction.To)
 		}
 		for _, command := range project.Commands {
-			fmt.Printf("command-%s: %s\n", command.Status, boot.FormatCommand(command))
+			fmt.Printf("[%s] command: %s\n", statusLabel(command.Status), boot.FormatCommand(command))
 		}
 	}
+	printSection("Summary")
 	if result.DryRun {
-		fmt.Printf("\nCopy actions planned: %d\n", result.CopiedItems)
-		fmt.Printf("Commands planned: %d\n", result.CommandsRun)
+		printKeyValue("Copy actions planned", result.CopiedItems)
+		printKeyValue("Commands planned", result.CommandsRun)
 	} else {
-		fmt.Printf("\nCopied items: %d\n", result.CopiedItems)
-		fmt.Printf("Commands run: %d\n", result.CommandsRun)
+		printKeyValue("Copied items", result.CopiedItems)
+		printKeyValue("Commands run", result.CommandsRun)
 	}
-	fmt.Printf("Failures: %d\n", result.Failures)
+	printKeyValue("Failures", result.Failures)
+}
+
+func statusLabel(status string) string {
+	switch status {
+	case "copied", "ran", "ok", "success":
+		return "OK"
+	case "skipped", "planned", "dry-run", "exists", "missing-source":
+		return "SKIP"
+	case "failed", "error":
+		return "FAIL"
+	default:
+		return status
+	}
 }

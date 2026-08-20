@@ -66,7 +66,9 @@ Comportamento:
 - Substitui `/` por `-` para preservar workspace como filho direto de `workspacesRoot`.
 - Descobre projetos nos search roots configurados.
 - Usa o selector configurado para selecao quando `--project` nao e informado.
-- Resolve branch base conforme `git.baseBranchPriority`.
+- Quando `--base` e informado, usa essa branch base para os projetos selecionados.
+- Quando `--base` nao e informado no fluxo interativo, pergunta se deve detectar a branch base por projeto ou usar uma branch unica informada pelo operador.
+- Em modo nao interativo, sem `--base`, resolve branch base conforme `git.baseBranchPriority`.
 - Monta e exibe um execution plan antes de executar.
 - Executa hooks `workspace.creating` apos confirmacao e antes de criar worktrees ou metadata.
 - Cria worktrees com `git worktree add`.
@@ -108,7 +110,9 @@ Comportamento:
 - Recusa workspace fora de `workspacesRoot` ou workspace symlink.
 - Le `.workspace/config.json` quando existir.
 - Usa `workBranch` da metadata como branch de trabalho preferencial.
-- Usa `baseBranch` da metadata como branch base preferencial, exceto quando `--base` e informado.
+- Quando `--base` e informado, usa essa branch base para os projetos selecionados.
+- Quando `--base` nao e informado no fluxo interativo, pergunta se deve usar `baseBranch` da metadata, detectar a branch base por projeto ou usar uma branch unica informada pelo operador.
+- Em modo nao interativo, sem `--base`, usa `baseBranch` da metadata como branch base preferencial e cai para deteccao conforme `git.baseBranchPriority` quando necessario.
 - Descobre projetos nos search roots configurados.
 - Ignora projetos que ja existem no workspace durante selecao interativa.
 - Monta e exibe um add plan antes de executar.
@@ -150,6 +154,7 @@ Comportamento:
 - Resolve o workspace informado ou seleciona um workspace interativamente.
 - Recusa workspace fora de `workspacesRoot` ou workspace symlink.
 - A opcao `Add projects` reutiliza o fluxo de `codegrove add`.
+- A opcao `Add projects` tambem reutiliza a escolha interativa de branch base do fluxo de add.
 - A opcao `Remove projects` reutiliza o fluxo de `codegrove remove-project`.
 - A opcao `Bootstrap projects` reutiliza o fluxo de `codegrove bootstrap`.
 - A opcao `Show info` reutiliza o fluxo de `codegrove info`.

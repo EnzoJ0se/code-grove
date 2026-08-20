@@ -31,6 +31,9 @@ func newRemoveCommand(state *appState) *cobra.Command {
 			}
 			ws, err := resolveWorkspaceArg(cmd.Context(), cfg, args)
 			if err != nil {
+				if handleInteractiveCancel(err) {
+					return nil
+				}
 				return err
 			}
 			prompter, err := prompterForConfig(cfg)
@@ -58,19 +61,19 @@ func runRemove(ctx context.Context, state *appState, cfg config.Config, prompter
 		return fmt.Errorf("workspace removal blocked by safety checks")
 	}
 	if cfg.Safety.RequireConfirmation && !options.yes {
-		confirmed, err := prompter.Confirm("Confirm workspace removal?", false)
+		confirmed, err := prompter.Confirm(fmt.Sprintf("Remove workspace %q at %s?", ws.Name, ws.Path), false)
 		if err != nil {
 			return err
 		}
 		if !confirmed {
-			fmt.Println("Cancelled.")
+			printCancelled()
 			return nil
 		}
 	}
 	deleteLeftovers := false
 	if len(plan.Leftovers) > 0 {
 		if cfg.Safety.ConfirmLeftoverDeletion {
-			confirmed, err := prompter.Confirm("Delete remaining non-worktree content?", false)
+			confirmed, err := prompter.Confirm(fmt.Sprintf("Delete remaining non-worktree content in %q?", ws.Name), false)
 			if err != nil {
 				return err
 			}
@@ -102,36 +105,42 @@ func runRemove(ctx context.Context, state *appState, cfg config.Config, prompter
 }
 
 func printRemovePlan(plan workspace.RemoveWorkspacePlan) {
-	fmt.Printf("\nRemove workspace plan:\n")
-	fmt.Printf("Workspace: %s\n", plan.Workspace.Path)
-	fmt.Printf("%-24s %-8s %-24s %s\n", "PROJECT", "DIRTY", "ACTION", "PATH")
-	fmt.Printf("%-24s %-8s %-24s %s\n", "-------", "-----", "------", "----")
+	printTitle("Remove Workspace Plan")
+	printSection("Workspace")
+	printKeyValue("Name", plan.Workspace.Name)
+	printKeyValue("Path", plan.Workspace.Path)
+	printSection("Projects")
+	rows := make([][]string, 0, len(plan.Projects))
 	for _, item := range plan.Projects {
-		fmt.Printf("%-24s %-8t %-24s %s\n", item.Project.Name, item.Project.Dirty, item.Action, item.Project.Path)
+		rows = append(rows, []string{item.Project.Name, yesNo(item.Project.Dirty), string(item.Action), item.Project.Path})
+	}
+	if len(rows) == 0 {
+		printKeyValue("Status", "no linked worktree projects found")
+	} else {
+		printTable([]tableColumn{{Header: "PROJECT", Width: 24}, {Header: "DIRTY", Width: 8}, {Header: "ACTION", Width: 24}, {Header: "PATH"}}, rows)
 	}
 	if len(plan.Leftovers) > 0 {
-		fmt.Println("\nRemaining non-worktree content:")
+		printSection("Remaining Non-worktree Content")
 		for _, path := range plan.Leftovers {
-			fmt.Printf("- %s\n", path)
+			printKeyValue("Path", path)
 		}
 	}
 }
 
 func printRemoveResult(result workspace.RemoveWorkspaceResult) {
-	fmt.Printf("\nWorkspace removal complete.\n")
-	fmt.Printf("Workspace: %s\n", result.Plan.Workspace.Path)
-	fmt.Printf("Removed worktrees: %d\n", result.RemovedWorktrees)
-	fmt.Printf("Skipped: %d\n", result.Skipped)
-	fmt.Printf("Failed:  %d\n", result.Failed)
+	printTitle("Workspace Removal Complete")
+	printKeyValue("Workspace", result.Plan.Workspace.Path)
+	printKeyValue("Removed worktrees", result.RemovedWorktrees)
+	printKeyValue("Skipped", result.Skipped)
+	printKeyValue("Failed", result.Failed)
+	printKeyValue("Workspace removed", yesNo(result.RemovedWorkspace))
 	if result.RemovedWorkspace {
-		fmt.Println("Workspace removed: true")
 		return
 	}
-	fmt.Println("Workspace removed: false")
 	if len(result.Remaining) > 0 {
-		fmt.Println("Remaining content:")
+		printSection("Remaining Content")
 		for _, path := range result.Remaining {
-			fmt.Printf("- %s\n", path)
+			printKeyValue("Path", path)
 		}
 	}
 }

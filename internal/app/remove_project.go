@@ -31,6 +31,9 @@ func newRemoveProjectCommand(state *appState) *cobra.Command {
 			}
 			ws, err := resolveWorkspaceArg(cmd.Context(), cfg, args)
 			if err != nil {
+				if handleInteractiveCancel(err) {
+					return nil
+				}
 				return err
 			}
 			prompter, err := prompterForConfig(cfg)
@@ -52,12 +55,15 @@ func runRemoveProject(ctx context.Context, state *appState, cfg config.Config, p
 	if len(names) == 0 {
 		selected, err := selectRemoveProjects(ctx, git, prompter, ws)
 		if err != nil {
+			if handleInteractiveCancel(err) {
+				return nil
+			}
 			return err
 		}
 		names = selected
 	}
 	if len(names) == 0 {
-		return fmt.Errorf("no projects selected")
+		return fmt.Errorf("no projects selected; select at least one linked worktree or use --project <name>")
 	}
 	plan, err := workspace.BuildRemoveProjectPlan(ctx, cfg, git, ws, names)
 	if err != nil {
@@ -70,12 +76,12 @@ func runRemoveProject(ctx context.Context, state *appState, cfg config.Config, p
 		return fmt.Errorf("remove-project blocked by safety checks")
 	}
 	if cfg.Safety.RequireConfirmation && !options.yes {
-		confirmed, err := prompter.Confirm("Confirm project removal?", false)
+		confirmed, err := prompter.Confirm(fmt.Sprintf("Remove %d project(s) from workspace %q?", len(plan.Items), plan.Workspace.Name), false)
 		if err != nil {
 			return err
 		}
 		if !confirmed {
-			fmt.Println("Cancelled.")
+			printCancelled()
 			return nil
 		}
 	}
@@ -116,11 +122,10 @@ func selectRemoveProjects(ctx context.Context, git gitclient.Client, prompter in
 		if !project.IsLinkedWorktree {
 			continue
 		}
-		label := fmt.Sprintf("%s | %s", project.Name, project.Path)
-		if project.Dirty {
-			label = fmt.Sprintf("%s | dirty | %s", project.Name, project.Path)
-		}
-		options = append(options, interactive.Option{Label: label, Value: project.Name})
+		options = append(options, interactive.Option{Label: removableProjectOptionLabel(project), Value: project.Name})
+	}
+	if len(options) == 0 {
+		return nil, fmt.Errorf("no linked worktree projects found in workspace %q", ws.Name)
 	}
 	selected, err := prompter.MultiSelect(ctx, "Select projects to remove", options)
 	if err != nil {
@@ -134,20 +139,24 @@ func selectRemoveProjects(ctx context.Context, git gitclient.Client, prompter in
 }
 
 func printRemoveProjectPlan(plan workspace.RemoveProjectPlan) {
-	fmt.Printf("\nRemove project plan for workspace '%s':\n", plan.Workspace.Name)
-	fmt.Printf("%-24s %-8s %-24s %s\n", "PROJECT", "DIRTY", "ACTION", "PATH")
-	fmt.Printf("%-24s %-8s %-24s %s\n", "-------", "-----", "------", "----")
+	printTitle("Remove Project Plan")
+	printSection("Workspace")
+	printKeyValue("Name", plan.Workspace.Name)
+	printKeyValue("Path", plan.Workspace.Path)
+	printSection("Projects")
+	rows := make([][]string, 0, len(plan.Items))
 	for _, item := range plan.Items {
-		fmt.Printf("%-24s %-8t %-24s %s\n", item.Project.Name, item.Project.Dirty, item.Action, item.Project.Path)
+		rows = append(rows, []string{item.Project.Name, yesNo(item.Project.Dirty), string(item.Action), item.Project.Path})
 	}
+	printTable([]tableColumn{{Header: "PROJECT", Width: 24}, {Header: "DIRTY", Width: 8}, {Header: "ACTION", Width: 24}, {Header: "PATH"}}, rows)
 }
 
 func printRemoveProjectResult(result workspace.RemoveProjectResult) {
-	fmt.Printf("\nProject removal complete.\n")
-	fmt.Printf("Workspace: %s\n", result.Plan.Workspace.Path)
-	fmt.Printf("Removed: %d\n", result.Removed)
-	fmt.Printf("Skipped: %d\n", result.Skipped)
-	fmt.Printf("Failed:  %d\n", result.Failed)
+	printTitle("Project Removal Complete")
+	printKeyValue("Workspace", result.Plan.Workspace.Path)
+	printKeyValue("Removed", result.Removed)
+	printKeyValue("Skipped", result.Skipped)
+	printKeyValue("Failed", result.Failed)
 }
 
 func hasBlockedRemoveProjectItems(plan workspace.RemoveProjectPlan) bool {
